@@ -1,0 +1,10 @@
+name = "von_koch_lean4"
+version = "0.1.0"
+defaultTargets = ["VonKoch"]
+
+[[require]]
+name = "mathlib"
+scope = "leanprover-community"
+
+[[lean_lib]]
+name = "VonKoch"

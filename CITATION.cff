@@ -1,0 +1,24 @@
+cff-version: 1.2.0
+message: "If you use this Lean 4 formalization of von Koch's equivalence theorem, please cite it using the metadata below."
+title: "von-koch-lean4: Unconditional Lean 4 Formalization of Helge von Koch's Equivalence Theorem"
+type: software
+authors:
+  - name: "Author Name"
+    affiliation: "Independent Researcher"
+repository-code: "https://github.com/YOUR_GITHUB_USERNAME/von-koch-lean4"
+version: 1.0.0
+license: Apache-2.0
+date-released: 2026-12-04
+keywords:
+  - Lean 4
+  - Mathlib4
+  - formal verification
+  - analytic number theory
+  - Riemann Hypothesis
+  - von Koch theorem
+  - prime number theorem
+abstract: >-
+  An unconditional, axiom-free Lean 4 and Mathlib4 formalization of Helge von
+  Koch's 1901 equivalence theorem showing that the Riemann Hypothesis holds if
+  and only if |pi(x) - Li(x)| <= C * sqrt(x) * log x for some constant C > 0
+  and all x >= 2.

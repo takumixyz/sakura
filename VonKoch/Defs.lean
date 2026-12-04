@@ -1,0 +1,108 @@
+module
+
+public import Mathlib.NumberTheory.Chebyshev
+public import Mathlib.NumberTheory.PrimeCounting
+public import Mathlib.MeasureTheory.Integral.IntervalIntegral.Basic
+public import Mathlib.MeasureTheory.Integral.IntervalIntegral.FundThmCalculus
+public import Mathlib.Analysis.SpecialFunctions.Log.Deriv
+public import Mathlib.Analysis.SpecialFunctions.Pow.Real
+
+@[expose] public section
+
+open Real MeasureTheory intervalIntegral Finset
+open scoped Topology
+
+namespace VonKoch
+
+/-- Real-valued prime counting function `π(x)` for `x : ℝ`. -/
+noncomputable def piReal (x : ℝ) : ℝ := (Nat.primeCounting ⌊x⌋₊ : ℝ)
+
+/-- Logarithmic integral `Li(x) = ∫ t in 2..x, (log t)⁻¹`. -/
+noncomputable def Li (x : ℝ) : ℝ := ∫ t in (2 : ℝ)..x, (Real.log t)⁻¹
+
+/-- Helge von Koch's inequality: `∃ C > 0, ∀ x ≥ 2, |π(x) - Li(x)| ≤ C * √x * log x`. -/
+def KochBound : Prop :=
+  ∃ C > 0, ∀ x : ℝ, 2 ≤ x → |piReal x - Li x| ≤ C * Real.sqrt x * Real.log x
+
+/-- Chebyshev θ error bound: `∃ K > 0, ∀ x ≥ 2, |θ(x) - x| ≤ K * √x * (log x)^2`. -/
+def ThetaBound : Prop :=
+  ∃ K > 0, ∀ x : ℝ, 2 ≤ x → |Chebyshev.theta x - x| ≤ K * Real.sqrt x * (Real.log x) ^ 2
+
+/-- Chebyshev ψ error bound: `∃ M > 0, ∀ x ≥ 2, |ψ(x) - x| ≤ M * √x * (log x)^2`. -/
+def PsiBound : Prop :=
+  ∃ M > 0, ∀ x : ℝ, 2 ≤ x → |Chebyshev.psi x - x| ≤ M * Real.sqrt x * (Real.log x) ^ 2
+
+lemma piReal_eq_sum_Icc (x : ℝ) :
+    piReal x = ∑ n ∈ Finset.Icc 2 ⌊x⌋₊, if n.Prime then (1 : ℝ) else 0 := by
+  rw [piReal, ← Nat.primesLE_card_eq_primeCounting, Finset.card_eq_sum_ones, Nat.cast_sum]
+  rw [← Finset.sum_filter]
+  refine Finset.sum_congr ?_ (fun _ _ => by simp)
+  ext n
+  simp only [Finset.mem_filter, Finset.mem_Icc, Nat.mem_primesLE]
+  exact ⟨fun ⟨hn, hp⟩ => ⟨⟨hp.two_le, hn⟩, hp⟩, fun ⟨⟨_, hn⟩, hp⟩ => ⟨hn, hp⟩⟩
+
+lemma theta_eq_sum_Icc_prime (x : ℝ) :
+    Chebyshev.theta x = ∑ n ∈ Finset.Icc 2 ⌊x⌋₊, if n.Prime then Real.log (n : ℝ) else 0 := by
+  rw [Chebyshev.theta_eq_sum_primesLE, ← Finset.sum_filter]
+  refine Finset.sum_congr ?_ (fun _ _ => by simp)
+  ext n
+  simp only [Finset.mem_filter, Finset.mem_Icc, Nat.mem_primesLE]
+  exact ⟨fun ⟨hn, hp⟩ => ⟨⟨hp.two_le, hn⟩, hp⟩, fun ⟨⟨_, hn⟩, hp⟩ => ⟨hn, hp⟩⟩
+
+@[simp]
+lemma Li_two : Li 2 = 0 := by
+  simp [Li]
+
+@[simp]
+lemma piReal_two : piReal 2 = 1 := by
+  rw [piReal_eq_sum_Icc]
+  have hfl : ⌊(2 : ℝ)⌋₊ = 2 := by norm_num
+  rw [hfl, Finset.Icc_self, Finset.sum_singleton]
+  simp [Nat.prime_two]
+
+lemma kochBound_const_lower_bound {C : ℝ}
+    (hC : ∀ x : ℝ, 2 ≤ x → |piReal x - Li x| ≤ C * Real.sqrt x * Real.log x) :
+    1 ≤ C * Real.sqrt 2 * Real.log 2 := by
+  simpa [piReal_two, Li_two] using hC 2 le_rfl
+
+lemma continuousOn_inv_log {a b : ℝ} (ha : 1 < a) (hab : a ≤ b) :
+    ContinuousOn (fun t : ℝ => (Real.log t)⁻¹) (Set.uIcc a b) := by
+  rw [Set.uIcc_of_le hab]
+  refine ContinuousOn.inv₀ (Real.continuousOn_log.mono ?_) ?_
+  · intro t ht
+    exact ne_of_gt (lt_trans zero_lt_one (lt_of_lt_of_le ha ht.1))
+  · intro t ht
+    exact ne_of_gt (Real.log_pos (lt_of_lt_of_le ha ht.1))
+
+lemma hasDerivAt_Li {t : ℝ} (ht : 1 < t) :
+    HasDerivAt Li (Real.log t)⁻¹ t := by
+  have hcont : ContinuousOn (fun u : ℝ => (Real.log u)⁻¹) (Set.uIcc 2 t) := by
+    refine ContinuousOn.inv₀ (Real.continuousOn_log.mono ?_) ?_
+    · intro u hu
+      have h1 : (1 : ℝ) < u := by
+        rcases Set.mem_uIcc.mp hu with h | h
+        · exact lt_of_lt_of_le (by norm_num) h.1
+        · exact lt_of_lt_of_le ht h.1
+      exact ne_of_gt (lt_trans zero_lt_one h1)
+    · intro u hu
+      have h1 : (1 : ℝ) < u := by
+        rcases Set.mem_uIcc.mp hu with h | h
+        · exact lt_of_lt_of_le (by norm_num) h.1
+        · exact lt_of_lt_of_le ht h.1
+      exact ne_of_gt (Real.log_pos h1)
+  have hint : IntervalIntegrable (fun u : ℝ => (Real.log u)⁻¹) volume 2 t :=
+    hcont.intervalIntegrable
+  have hcont_Ioi : ContinuousOn (fun u : ℝ => (Real.log u)⁻¹) (Set.Ioi 1) := by
+    refine ContinuousOn.inv₀ (Real.continuousOn_log.mono ?_) ?_
+    · intro u hu
+      exact ne_of_gt (lt_trans zero_lt_one hu)
+    · intro u hu
+      exact ne_of_gt (Real.log_pos hu)
+  have hmeas : StronglyMeasurableAtFilter (fun u : ℝ => (Real.log u)⁻¹) (𝓝 t) volume :=
+    hcont_Ioi.stronglyMeasurableAtFilter isOpen_Ioi t ht
+  have hcont_at : ContinuousAt (fun u : ℝ => (Real.log u)⁻¹) t :=
+    (Real.continuousAt_log (ne_of_gt (lt_trans zero_lt_one ht))).inv₀
+      (ne_of_gt (Real.log_pos ht))
+  exact intervalIntegral.integral_hasDerivAt_right hint hmeas hcont_at
+
+end VonKoch
