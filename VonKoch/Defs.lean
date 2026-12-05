@@ -6,6 +6,8 @@ public import Mathlib.MeasureTheory.Integral.IntervalIntegral.Basic
 public import Mathlib.MeasureTheory.Integral.IntervalIntegral.FundThmCalculus
 public import Mathlib.Analysis.SpecialFunctions.Log.Deriv
 public import Mathlib.Analysis.SpecialFunctions.Pow.Real
+public import Mathlib.Analysis.SpecialFunctions.Pow.Complex
+public import Mathlib.Analysis.SpecialFunctions.Pow.Deriv
 
 @[expose] public section
 
@@ -104,5 +106,37 @@ lemma hasDerivAt_Li {t : ℝ} (ht : 1 < t) :
     (Real.continuousAt_log (ne_of_gt (lt_trans zero_lt_one ht))).inv₀
       (ne_of_gt (Real.log_pos ht))
   exact intervalIntegral.integral_hasDerivAt_right hint hmeas hcont_at
+
+/-- Derivative of `t ↦ (t : ℂ) ^ w` along the positive real axis. -/
+lemma hasDerivAt_ofReal_cpow {x : ℝ} (hx : 0 < x) (w : ℂ) :
+    HasDerivAt (fun t : ℝ => (t : ℂ) ^ w) (w * (x : ℂ) ^ (w - 1)) x := by
+  have hmem : (x : ℂ) ∈ Complex.slitPlane := Complex.ofReal_mem_slitPlane.mpr hx
+  have hg : HasFDerivAt (fun z : ℂ => z ^ w)
+      (ContinuousLinearMap.smulRight (1 : ℂ →L[ℂ] ℂ) (w * (x : ℂ) ^ (w - 1))) (x : ℂ) :=
+    (Complex.hasStrictDerivAt_cpow_const hmem).hasDerivAt.hasFDerivAt
+  have hgR : HasFDerivAt (fun z : ℂ => z ^ w)
+      ((ContinuousLinearMap.smulRight (1 : ℂ →L[ℂ] ℂ) (w * (x : ℂ) ^ (w - 1))).restrictScalars ℝ)
+      (x : ℂ) :=
+    hg.restrictScalars ℝ
+  have hcomp : HasDerivAt (fun t : ℝ => (t : ℂ) ^ w)
+      ((ContinuousLinearMap.restrictScalars ℝ
+        (ContinuousLinearMap.smulRight (1 : ℂ →L[ℂ] ℂ) (w * (x : ℂ) ^ (w - 1)))) ((1 : ℝ) : ℂ))
+      x := by
+    simpa only [Function.comp_def, Complex.ofRealCLM_apply] using
+      hgR.comp_hasDerivAt x Complex.ofRealCLM.hasDerivAt
+  refine hcomp.congr_deriv ?_
+  simp
+
+/-- Norm identity `‖(x : ℂ) ^ w‖ = x ^ w.re` for positive real `x`. -/
+lemma norm_ofReal_cpow {x : ℝ} (hx : 0 < x) (w : ℂ) :
+    ‖(x : ℂ) ^ w‖ = x ^ w.re := by
+  simpa [Real.norm_eq_abs, abs_of_pos hx] using Complex.norm_cpow_eq_rpow_re_of_pos hx w
+
+/-- Measurability of `x ↦ (x : ℂ) ^ w` on `(1, ∞)`. -/
+lemma aestronglyMeasurable_ofReal_cpow (w : ℂ) :
+    AEStronglyMeasurable (fun x : ℝ => (x : ℂ) ^ w) (volume.restrict (Set.Ioi (1 : ℝ))) := by
+  refine ContinuousOn.aestronglyMeasurable ?_ measurableSet_Ioi
+  intro x hx
+  exact (hasDerivAt_ofReal_cpow (lt_trans zero_lt_one hx) w).continuousAt.continuousWithinAt
 
 end VonKoch

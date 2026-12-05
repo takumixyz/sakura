@@ -2,19 +2,22 @@ name: Lean 4 CI
 
 on:
   push:
-    branches: [main]
+    branches: [ main, master ]
   pull_request:
-    branches: [main]
+    branches: [ main, master ]
+  workflow_dispatch:
 
 jobs:
-  build:
+  build-and-verify:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Build with lean-action
+      - name: Build Lean 4 project with lean-action
         uses: leanprover/lean-action@v1
+        with:
+          build-args: VonKoch
 
-      - name: Run full verification script
-        run: bash scripts/verify.sh
+      - name: Run full verification and axiom audit
+        run: bash scripts/verify.sh --skip-build

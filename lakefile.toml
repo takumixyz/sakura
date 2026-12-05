@@ -5,6 +5,7 @@ defaultTargets = ["VonKoch"]
 [[require]]
 name = "mathlib"
 scope = "leanprover-community"
+rev = "0c9743b742bce5484695aad72d336732b36bdd54"
 
 [[lean_lib]]
 name = "VonKoch"

@@ -191,39 +191,11 @@ theorem analyticOnNhd_zetaMulSubOne_re_gt_neg_one :
 
 /-! ### Part 4: 2-step Euler-Maclaurin integral and analytic continuation -/
 
-private lemma hasDerivAt_ofReal_cpow {x : ℝ} (hx : 0 < x) (w : ℂ) :
-    HasDerivAt (fun t : ℝ => (t : ℂ) ^ w) (w * (x : ℂ) ^ (w - 1)) x := by
-  have hmem : (x : ℂ) ∈ Complex.slitPlane := Complex.ofReal_mem_slitPlane.mpr hx
-  have hg : HasFDerivAt (fun z : ℂ => z ^ w)
-      (ContinuousLinearMap.smulRight (1 : ℂ →L[ℂ] ℂ) (w * (x : ℂ) ^ (w - 1))) (x : ℂ) :=
-    (Complex.hasStrictDerivAt_cpow_const hmem).hasDerivAt.hasFDerivAt
-  have hgR : HasFDerivAt (fun z : ℂ => z ^ w)
-      ((ContinuousLinearMap.smulRight (1 : ℂ →L[ℂ] ℂ) (w * (x : ℂ) ^ (w - 1))).restrictScalars ℝ)
-      (x : ℂ) :=
-    hg.restrictScalars ℝ
-  have hcomp : HasDerivAt (fun t : ℝ => (t : ℂ) ^ w)
-      ((ContinuousLinearMap.restrictScalars ℝ
-        (ContinuousLinearMap.smulRight (1 : ℂ →L[ℂ] ℂ) (w * (x : ℂ) ^ (w - 1)))) ((1 : ℝ) : ℂ)) x := by
-    simpa only [Function.comp_def, Complex.ofRealCLM_apply] using
-      hgR.comp_hasDerivAt x Complex.ofRealCLM.hasDerivAt
-  refine hcomp.congr_deriv ?_
-  simp
-
 private lemma continuousOn_ofReal_cpow {a b : ℝ} (ha : 0 < a) (hab : a ≤ b) (w : ℂ) :
     ContinuousOn (fun x : ℝ => (x : ℂ) ^ w) (Set.uIcc a b) := by
   rw [Set.uIcc_of_le hab]
   intro x hx
   exact (hasDerivAt_ofReal_cpow (lt_of_lt_of_le ha hx.1) w).continuousAt.continuousWithinAt
-
-private lemma norm_ofReal_cpow {x : ℝ} (hx : 0 < x) (w : ℂ) :
-    ‖(x : ℂ) ^ w‖ = x ^ w.re := by
-  simpa [Real.norm_eq_abs, abs_of_pos hx] using Complex.norm_cpow_eq_rpow_re_of_pos hx w
-
-private lemma aestronglyMeasurable_ofReal_cpow (w : ℂ) :
-    AEStronglyMeasurable (fun x : ℝ => (x : ℂ) ^ w) (volume.restrict (Set.Ioi (1 : ℝ))) := by
-  refine ContinuousOn.aestronglyMeasurable ?_ measurableSet_Ioi
-  intro x hx
-  exact (hasDerivAt_ofReal_cpow (lt_trans zero_lt_one hx) w).continuousAt.continuousWithinAt
 
 /-- The 2-step Euler-Maclaurin remainder integral `∫ u > 1, P₂(u) * u^(-(z + 2)) du`. -/
 noncomputable def emIntegral (z : ℂ) : ℂ :=
@@ -673,8 +645,9 @@ theorem eulerMaclaurin_zetaMulSubOne {z : ℂ} (hz : -1 < z.re) :
     analyticOnNhd_emZetaMulSubOne isPreconnected_re_gt_neg_one (by norm_num : (-1 : ℝ) < (2 : ℂ).re)
     hev hz
 
-theorem norm_emIntegral_le {z : ℂ} (hz : -(3 / 4 : ℝ) ≤ z.re) :
-    ‖emIntegral z‖ ≤ (1 / 2 : ℝ) := by
+/-- Parameterized norm bound on `emIntegral z` for `-1 + δ ≤ Re(z)` (`δ > 0`). -/
+theorem norm_emIntegral_le_of_re_ge {z : ℂ} {δ : ℝ} (hδ : 0 < δ) (hz : -1 + δ ≤ z.re) :
+    ‖emIntegral z‖ ≤ (8 * δ)⁻¹ := by
   have hz' : -1 < z.re := by linarith
   have hle1 : ‖emIntegral z‖ ≤ ∫ u in Set.Ioi (1 : ℝ), ‖(P2 u : ℂ) * (u : ℂ) ^ (-(z + 2))‖ :=
     MeasureTheory.norm_integral_le_integral_norm _
@@ -696,16 +669,16 @@ theorem norm_emIntegral_le {z : ℂ} (hz : -(3 / 4 : ℝ) ≤ z.re) :
     have hnz2 : -(z.re + 2) + 1 ≠ 0 := by linarith
     field_simp
     ring
-  have hinv_le : (z.re + 1)⁻¹ ≤ 4 := by
-    have hpos : (0 : ℝ) < 1 / 4 := by norm_num
-    have hge : (1 / 4 : ℝ) ≤ z.re + 1 := by linarith
-    calc (z.re + 1)⁻¹ ≤ (1 / 4 : ℝ)⁻¹ := inv_anti₀ hpos hge
-      _ = 4 := by norm_num
+  have hinv_le : (z.re + 1)⁻¹ ≤ δ⁻¹ := inv_anti₀ hδ (by linarith)
   calc ‖emIntegral z‖
       ≤ ∫ u in Set.Ioi (1 : ℝ), (1 / 8 : ℝ) * u ^ (-(z.re + 2)) := le_trans hle1 hle2
     _ = (1 / 8 : ℝ) * (z.re + 1)⁻¹ := heval
-    _ ≤ (1 / 8 : ℝ) * 4 := by gcongr
-    _ = (1 / 2 : ℝ) := by norm_num
+    _ ≤ (1 / 8 : ℝ) * δ⁻¹ := by gcongr
+    _ = (8 * δ)⁻¹ := by ring
+
+theorem norm_emIntegral_le {z : ℂ} (hz : -(3 / 4 : ℝ) ≤ z.re) :
+    ‖emIntegral z‖ ≤ (1 / 2 : ℝ) :=
+  (norm_emIntegral_le_of_re_ge (by norm_num : (0 : ℝ) < 1 / 4) (by linarith)).trans_eq (by norm_num)
 
 theorem norm_zetaMulSubOne_le {z : ℂ} (hz : -(3 / 4 : ℝ) ≤ z.re) :
     ‖zetaMulSubOne z‖ ≤ 1 + (1 / 2 : ℝ) * ‖z - 1‖ + (1 / 2 : ℝ) * ‖z - 1‖ * ‖z‖ * ‖z + 1‖ := by

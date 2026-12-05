@@ -16,7 +16,9 @@
     "analytic number theory",
     "Riemann Hypothesis",
     "von Koch theorem",
-    "prime counting function"
+    "prime counting function",
+    "Euler-Maclaurin continuation",
+    "smoothed Perron formula"
   ],
-  "description": "Unconditional, axiom-free Lean 4 and Mathlib4 formalization of Helge von Koch's 1901 equivalence theorem: the Riemann Hypothesis holds if and only if |pi(x) - Li(x)| <= C * sqrt(x) * log x for some C > 0 and all x >= 2. Verified under leanprover/lean4:v4.37.0-rc2 with zero warnings and only the three standard Lean axioms [propext, Classical.choice, Quot.sound]."
+  "description": "Unconditional, axiom-free Lean 4 and Mathlib4 formalization (10 modules, 7,967 lines, 464,121 bytes, 246 named declarations) of Helge von Koch's 1901 equivalence theorem: the Riemann Hypothesis holds if and only if |pi(x) - Li(x)| <= C * sqrt(x) * log x for some C > 0 and all x >= 2. Verified under leanprover/lean4:v4.37.0-rc2 (Mathlib commit 0c9743b742bce5484695aad72d336732b36bdd54) with zero warnings (-DwarningAsError=true) and only the three standard Lean axioms [propext, Classical.choice, Quot.sound]."
 }

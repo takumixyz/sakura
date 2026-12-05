@@ -12,37 +12,6 @@ open scoped Topology ArithmeticFunction.vonMangoldt
 
 namespace VonKoch
 
-private lemma intervalIntegrable_fun_sum_real {ι : Type*} (s : Finset ι) (f : ι → ℝ → ℝ)
-    {a b : ℝ} (hf : ∀ i ∈ s, IntervalIntegrable (f i) volume a b) :
-    IntervalIntegrable (fun t => ∑ i ∈ s, f i t) volume a b := by
-  classical
-  induction s using Finset.induction_on with
-  | empty => simp
-  | insert i s his ih =>
-    have h1 := hf i (Finset.mem_insert_self i s)
-    have h2 := ih (fun j hj => hf j (Finset.mem_insert_of_mem hj))
-    have hcongr : (fun t : ℝ => ∑ j ∈ insert i s, f j t) =
-        (fun t : ℝ => f i t + ∑ j ∈ s, f j t) := by
-      ext t; exact Finset.sum_insert his
-    rw [hcongr]
-    exact h1.add h2
-
-private lemma intervalIntegral_fun_sum_real {ι : Type*} (s : Finset ι) (f : ι → ℝ → ℝ)
-    {a b : ℝ} (hf : ∀ i ∈ s, IntervalIntegrable (f i) volume a b) :
-    (∫ t in a..b, ∑ i ∈ s, f i t) = ∑ i ∈ s, ∫ t in a..b, f i t := by
-  classical
-  induction s using Finset.induction_on with
-  | empty => simp
-  | insert i s his ih =>
-    have h1 := hf i (Finset.mem_insert_self i s)
-    have h2 : ∀ j ∈ s, IntervalIntegrable (f j) volume a b :=
-      fun j hj => hf j (Finset.mem_insert_of_mem hj)
-    have hsum := intervalIntegrable_fun_sum_real s f h2
-    have hcongr : (fun t : ℝ => ∑ j ∈ insert i s, f j t) =
-        (fun t : ℝ => f i t + ∑ j ∈ s, f j t) := by
-      ext t; exact Finset.sum_insert his
-    rw [hcongr, intervalIntegral.integral_add h1 hsum, Finset.sum_insert his, ih h2]
-
 /-- Integrated Chebyshev `ψ` function: `ψ₁(x) = ∫ t in 0..x, ψ(t)`. -/
 noncomputable def psi1 (x : ℝ) : ℝ := ∫ t in (0 : ℝ)..x, Chebyshev.psi t
 
@@ -88,8 +57,38 @@ theorem psi1_eq_sum {x : ℝ} (hx : 1 ≤ x) :
     rw [intervalIntegral.integral_of_le hx0, intervalIntegral.integral_of_le hx0]
     refine MeasureTheory.setIntegral_congr_fun measurableSet_Ioc (fun t ht => ?_)
     exact hpsi_eq t ⟨le_of_lt ht.1, ht.2⟩
+  have hsum_int : ∀ s : Finset ℕ,
+      (∀ n ∈ s, IntervalIntegrable
+        (fun t : ℝ => if (n : ℝ) ≤ t then ArithmeticFunction.vonMangoldt n else 0) volume 0 x) →
+      (∫ t in (0 : ℝ)..x, ∑ n ∈ s,
+          if (n : ℝ) ≤ t then ArithmeticFunction.vonMangoldt n else 0) =
+        ∑ n ∈ s, ∫ t in (0 : ℝ)..x,
+          if (n : ℝ) ≤ t then ArithmeticFunction.vonMangoldt n else 0 := by
+    intro s hs
+    classical
+    induction s using Finset.induction_on with
+    | empty => simp
+    | insert n s hns ih =>
+      have hn := hs n (Finset.mem_insert_self n s)
+      have hs' : ∀ m ∈ s, IntervalIntegrable
+          (fun t : ℝ => if (m : ℝ) ≤ t then ArithmeticFunction.vonMangoldt m else 0) volume 0 x :=
+        fun m hm => hs m (Finset.mem_insert_of_mem hm)
+      have hEq : (fun t : ℝ => ∑ m ∈ s,
+          if (m : ℝ) ≤ t then ArithmeticFunction.vonMangoldt m else 0) =
+          ∑ m ∈ s, (fun t : ℝ => if (m : ℝ) ≤ t then ArithmeticFunction.vonMangoldt m else 0) := by
+        ext t
+        simp only [Finset.sum_apply]
+      have hsum_s : IntervalIntegrable
+          (fun t : ℝ => ∑ m ∈ s, if (m : ℝ) ≤ t then ArithmeticFunction.vonMangoldt m else 0) volume 0 x := by
+        rw [hEq]; exact IntervalIntegrable.sum s hs'
+      have hcongr' : (fun t : ℝ => ∑ m ∈ insert n s,
+            if (m : ℝ) ≤ t then ArithmeticFunction.vonMangoldt m else 0) =
+          (fun t : ℝ => (if (n : ℝ) ≤ t then ArithmeticFunction.vonMangoldt n else 0) +
+            ∑ m ∈ s, if (m : ℝ) ≤ t then ArithmeticFunction.vonMangoldt m else 0) :=
+        funext fun t => Finset.sum_insert hns
+      rw [hcongr', intervalIntegral.integral_add hn hsum_s, Finset.sum_insert hns, ih hs']
   unfold psi1
-  rw [hcongr, intervalIntegral_fun_sum_real (Finset.Icc 1 ⌊x⌋₊) _ hint_step]
+  rw [hcongr, hsum_int (Finset.Icc 1 ⌊x⌋₊) hint_step]
   refine Finset.sum_congr rfl (fun n hn => ?_)
   have hnx_nat : n ≤ ⌊x⌋₊ := (Finset.mem_Icc.1 hn).2
   have hn0 : (0 : ℝ) ≤ (n : ℝ) := Nat.cast_nonneg n
@@ -166,8 +165,8 @@ theorem psi1_backward_diff_le_psi {x h : ℝ} (hh : 0 < h) :
   refine intervalIntegral.integral_mono_on hle hint2 intervalIntegrable_const (fun t ht => ?_)
   exact Chebyshev.psi_mono ht.2
 
-/-- Monotonicity sandwich for `ψ(x)` via `ψ₁` differences (`0 < h < x`). -/
-theorem psi1_monotonicity_sandwich {x h : ℝ} (hh : 0 < h) (_hx : h < x) :
+/-- Monotonicity sandwich for `ψ(x)` via `ψ₁` differences (`0 < h`). -/
+theorem psi1_monotonicity_sandwich {x h : ℝ} (hh : 0 < h) :
     (psi1 x - psi1 (x - h)) / h ≤ Chebyshev.psi x ∧
       Chebyshev.psi x ≤ (psi1 (x + h) - psi1 x) / h :=
   ⟨psi1_backward_diff_le_psi hh, psi_le_psi1_forward_diff hh⟩
@@ -175,10 +174,6 @@ theorem psi1_monotonicity_sandwich {x h : ℝ} (hh : 0 < h) (_hx : h < x) :
 /-- Smoothed Perron kernel `y ^ (s + 1) / (s * (s + 1))`. -/
 noncomputable def perronKernel (y : ℝ) (s : ℂ) : ℂ :=
   (y : ℂ) ^ (s + 1) / (s * (s + 1))
-
-private lemma cpow_ofReal_norm {y : ℝ} (hy : 0 < y) (s : ℂ) :
-    ‖(y : ℂ) ^ s‖ = y ^ s.re := by
-  simpa [Real.norm_eq_abs, abs_of_pos hy] using Complex.norm_cpow_eq_rpow_re_of_pos hy s
 
 private lemma norm_sq_add_mul_I (a t : ℝ) :
     ‖(a : ℂ) + Complex.I * t‖ ^ 2 = a ^ 2 + t ^ 2 := by
@@ -211,7 +206,7 @@ private lemma norm_mul_add_one_ge_sq {a m t : ℝ} (hm : 0 ≤ m)
   have habs := sq_le_sq.mp hsq
   rwa [abs_of_nonneg hnonneg, abs_of_nonneg (norm_nonneg _)] at habs
 
-private lemma integrable_inv_sq_add {m : ℝ} (hm : 0 < m) :
+lemma integrable_inv_sq_add {m : ℝ} (hm : 0 < m) :
     Integrable (fun t : ℝ => (m ^ 2 + t ^ 2)⁻¹) := by
   have heq : (fun t : ℝ => (m ^ 2 + t ^ 2)⁻¹) =
       (fun t : ℝ => (m ^ 2)⁻¹ * (1 + (m⁻¹ * t) ^ 2)⁻¹) := by
@@ -237,7 +232,7 @@ private lemma perronKernel_norm_le {y a m t : ℝ} (hy : 0 < y) (hm : 0 < m)
     norm_mul_add_one_ge_sq hm.le hma hma1
   have hmt_pos : 0 < m ^ 2 + t ^ 2 := add_pos_of_pos_of_nonneg (sq_pos_iff.mpr hm.ne') (sq_nonneg t)
   have hnum : ‖(y : ℂ) ^ ((a : ℂ) + Complex.I * t + 1)‖ = y ^ (a + 1) := by
-    rw [cpow_ofReal_norm hy]
+    rw [norm_ofReal_cpow hy]
     congr 1
     simp
   unfold perronKernel
@@ -332,7 +327,7 @@ private lemma perronKernel_horiz_tendsto_zero {y a b : ℝ} (hy : 0 < y) (hab : 
         rw [norm_mul, sq]
         exact mul_le_mul hz_im hz1_im hT0.le (norm_nonneg _)
       have hnum : ‖(y : ℂ) ^ (z + 1)‖ ≤ C := by
-        rw [cpow_ofReal_norm hy]
+        rw [norm_ofReal_cpow hy]
         simpa [z] using hC x hx_Icc
       unfold perronKernel
       rw [norm_div]
@@ -375,6 +370,222 @@ private lemma rectIntegral_perronKernel_split {y a b T : ℝ} (hy : 0 < y)
   rw [intervalIntegral.integral_sub hint_b hint_a]
   simp only [Complex.ofReal_neg]
 
+private lemma smoothed_perron_kernel_integral_ge_one {y : ℝ} (hy1 : 1 ≤ y) :
+    (1 / (2 * Real.pi : ℂ)) * ∫ t : ℝ, perronKernel y ((2 : ℂ) + Complex.I * t) = (y - 1 : ℂ) := by
+  have hy : 0 < y := lt_of_lt_of_le zero_lt_one hy1
+  have hint2 : Integrable (fun t : ℝ => perronKernel y ((2 : ℂ) + Complex.I * t)) :=
+    integrable_perronKernel_vert hy (by norm_num) (by norm_num)
+  have hR_eq : ∀ R : ℝ, 2 ≤ R →
+      Complex.I * ((∫ t : ℝ, perronKernel y ((2 : ℂ) + Complex.I * t)) -
+          (∫ t : ℝ, perronKernel y (((-R : ℝ) : ℂ) + Complex.I * t))) =
+        2 * Real.pi * Complex.I * ((y : ℂ) - 1) := by
+    intro R hR2
+    have hRa0 : (-R : ℝ) ≠ 0 := by linarith
+    have hRa1 : (-R : ℝ) ≠ -1 := by linarith
+    have hintR : Integrable (fun t : ℝ => perronKernel y (((-R : ℝ) : ℂ) + Complex.I * t)) :=
+      integrable_perronKernel_vert hy hRa0 hRa1
+    have hrect_val : ∀ T : ℝ, 0 < T →
+        rectIntegral (perronKernel y) (-R) 2 (-T) T = 2 * Real.pi * Complex.I * ((y : ℂ) - 1) := by
+      intro T hT
+      let P : Finset ℂ := {0, -1}
+      let res : ℂ → ℂ := fun s => if s = 0 then (y : ℂ) else -1
+      have hP : ∀ p ∈ P, p ∈ Set.Ioo (-R) 2 ×ℂ Set.Ioo (-T) T := by
+        intro p hp
+        simp only [P, Finset.mem_insert, Finset.mem_singleton] at hp
+        rcases hp with rfl | rfl
+        · exact ⟨⟨by simp; linarith, by simp⟩, ⟨by simp; linarith, by simp [hT]⟩⟩
+        · exact ⟨⟨by simp; linarith, by simp; norm_num⟩, ⟨by simp; linarith, by simp [hT]⟩⟩
+      have hG : DifferentiableOn ℂ (perronKernel y) (Set.univ \ (P : Set ℂ)) := by
+        intro s hs
+        have hs0 : s ≠ 0 := fun h => hs.2 (by simp [P, h])
+        have hs1 : s ≠ -1 := fun h => hs.2 (by simp [P, h])
+        have hden : s * (s + 1) ≠ 0 := mul_ne_zero hs0 (fun h => hs1 (eq_neg_of_add_eq_zero_left h))
+        exact ((differentiable_cpow_ofReal_add_one hy s).div
+          (differentiableAt_id.mul (differentiableAt_id.add_const 1)) hden).differentiableWithinAt
+      have hres : ∀ p ∈ P, ∃ L : ℂ,
+          Tendsto (fun s => perronKernel y s - res p / (s - p)) (𝓝[≠] p) (𝓝 L) := by
+        intro p hp
+        simp only [P, Finset.mem_insert, Finset.mem_singleton] at hp
+        rcases hp with rfl | rfl
+        · let f₀ : ℂ → ℂ := fun s => (y : ℂ) ^ (s + 1) / (s + 1)
+          have hf₀_diff : DifferentiableAt ℂ f₀ 0 :=
+            (differentiable_cpow_ofReal_add_one hy 0).div
+              (differentiableAt_id.add_const 1) (by norm_num)
+          have hf₀_val : f₀ 0 = res 0 := by
+            simp [f₀, res]
+          refine ⟨deriv f₀ 0, ?_⟩
+          rw [← hf₀_val]
+          refine tendsto_sub_div_of_hasDerivAt hf₀_diff.hasDerivAt ?_
+          have hmem : ({(-1 : ℂ)}ᶜ : Set ℂ) ∈ 𝓝[≠] (0 : ℂ) :=
+            mem_nhdsWithin_of_mem_nhds (isOpen_compl_singleton.mem_nhds (by norm_num))
+          filter_upwards [hmem, self_mem_nhdsWithin] with s hs1 hs0
+          have hs1' : s + 1 ≠ 0 := fun h => hs1 (eq_neg_of_add_eq_zero_left h)
+          have hs0' : s ≠ 0 := hs0
+          unfold perronKernel f₀
+          rw [sub_zero]
+          field_simp [hs0', hs1']
+        · let f₁ : ℂ → ℂ := fun s => (y : ℂ) ^ (s + 1) / s
+          have hf₁_diff : DifferentiableAt ℂ f₁ (-1) :=
+            (differentiable_cpow_ofReal_add_one hy (-1)).div differentiableAt_id (by norm_num)
+          have hf₁_val : f₁ (-1) = res (-1) := by
+            simp [f₁, res]
+          refine ⟨deriv f₁ (-1), ?_⟩
+          rw [← hf₁_val]
+          refine tendsto_sub_div_of_hasDerivAt hf₁_diff.hasDerivAt ?_
+          have hmem : ({(0 : ℂ)}ᶜ : Set ℂ) ∈ 𝓝[≠] (-1 : ℂ) :=
+            mem_nhdsWithin_of_mem_nhds (isOpen_compl_singleton.mem_nhds (by norm_num))
+          filter_upwards [hmem, self_mem_nhdsWithin] with s hs0 hs1
+          have hs0' : s ≠ 0 := hs0
+          have hs1' : s + 1 ≠ 0 := fun h => hs1 (eq_neg_of_add_eq_zero_left h)
+          unfold perronKernel f₁
+          rw [sub_neg_eq_add]
+          field_simp [hs0', hs1']
+      have hres_sum : ∑ p ∈ P, res p = (y : ℂ) - 1 := by
+        have h01 : (0 : ℂ) ∉ ({-1} : Finset ℂ) := by norm_num
+        simp [P, Finset.sum_insert h01, res]
+        ring
+      have hmain := rectIntegral_eq_two_pi_I_mul_sum_res (by linarith : -R < 2) (by linarith : -T < T)
+        isOpen_univ (Set.subset_univ _) P hP (perronKernel y) res hG hres
+      rwa [hres_sum] at hmain
+    have htend_2 : Tendsto (fun T : ℝ => ∫ t in (-T)..T, perronKernel y ((2 : ℂ) + Complex.I * t))
+        atTop (𝓝 (∫ t : ℝ, perronKernel y ((2 : ℂ) + Complex.I * t))) :=
+      intervalIntegral_tendsto_integral hint2 tendsto_neg_atTop_atBot tendsto_id
+    have htend_R : Tendsto (fun T : ℝ => ∫ t in (-T)..T, perronKernel y (((-R : ℝ) : ℂ) + Complex.I * t))
+        atTop (𝓝 (∫ t : ℝ, perronKernel y (((-R : ℝ) : ℂ) + Complex.I * t))) :=
+      intervalIntegral_tendsto_integral hintR tendsto_neg_atTop_atBot tendsto_id
+    have htend_rect : Tendsto (fun T : ℝ => rectIntegral (perronKernel y) (-R) 2 (-T) T)
+        atTop (𝓝 (Complex.I * ((∫ t : ℝ, perronKernel y ((2 : ℂ) + Complex.I * t)) -
+          (∫ t : ℝ, perronKernel y (((-R : ℝ) : ℂ) + Complex.I * t))))) := by
+      have hcomb := (perronKernel_horiz_tendsto_zero hy (by linarith : -R ≤ 2)).add
+        ((htend_2.sub htend_R).const_mul Complex.I)
+      rw [zero_add] at hcomb
+      refine hcomb.congr' ?_
+      filter_upwards [Filter.eventually_gt_atTop (0 : ℝ)] with T _hT
+      exact (rectIntegral_perronKernel_split hy hRa0 hRa1 (by norm_num) (by norm_num)).symm
+    have hconst : Tendsto (fun T : ℝ => rectIntegral (perronKernel y) (-R) 2 (-T) T)
+        atTop (𝓝 (2 * Real.pi * Complex.I * ((y : ℂ) - 1))) := by
+      refine tendsto_const_nhds.congr' ?_
+      filter_upwards [Filter.eventually_gt_atTop (0 : ℝ)] with T hT
+      exact (hrect_val T hT).symm
+    exact tendsto_nhds_unique htend_rect hconst
+  have hR_tendsto_zero : Tendsto
+      (fun R : ℝ => ∫ t : ℝ, perronKernel y (((-R : ℝ) : ℂ) + Complex.I * t))
+      atTop (𝓝 0) := by
+    rw [tendsto_zero_iff_norm_tendsto_zero]
+    have hsub1 : Tendsto (fun R : ℝ => R - 1) atTop atTop :=
+      Filter.tendsto_atTop_atTop.mpr (fun b => ⟨b + 1, fun R hR => by linarith⟩)
+    have hlim0 : Tendsto (fun R : ℝ => Real.pi * (R - 1)⁻¹) atTop (𝓝 0) := by
+      simpa using (tendsto_inv_atTop_zero.comp hsub1).const_mul Real.pi
+    refine squeeze_zero' (Eventually.of_forall fun _ => norm_nonneg _) ?_ hlim0
+    filter_upwards [Filter.eventually_ge_atTop (2 : ℝ)] with R hR
+    have hm : 0 < R - 1 := by linarith
+    have hma : R - 1 ≤ |-R| := by rw [abs_neg, abs_of_nonneg (by linarith)]; linarith
+    have hma1 : R - 1 ≤ |-R + 1| := by
+      rw [show -R + 1 = -(R - 1) by ring, abs_neg, abs_of_pos hm]
+    have hintR := integrable_perronKernel_vert (a := -R) hy (by linarith) (by linarith)
+    have hbound := norm_integral_perronKernel_vert_le hy hm hma hma1 hintR
+    have hy_le : y ^ (-R + 1) ≤ 1 := Real.rpow_le_one_of_one_le_of_nonpos hy1 (by linarith)
+    calc ‖∫ t : ℝ, perronKernel y (((-R : ℝ) : ℂ) + Complex.I * t)‖
+        ≤ y ^ (-R + 1) * (Real.pi / (R - 1)) := hbound
+      _ ≤ 1 * (Real.pi / (R - 1)) := by
+          gcongr
+      _ = Real.pi * (R - 1)⁻¹ := by ring
+  have hconst_R : Tendsto
+      (fun R : ℝ => Complex.I * ((∫ t : ℝ, perronKernel y ((2 : ℂ) + Complex.I * t)) -
+        (∫ t : ℝ, perronKernel y (((-R : ℝ) : ℂ) + Complex.I * t))))
+      atTop (𝓝 (Complex.I * (∫ t : ℝ, perronKernel y ((2 : ℂ) + Complex.I * t)))) := by
+    simpa using ((tendsto_const_nhds.sub hR_tendsto_zero).const_mul Complex.I)
+  have hconst_R2 : Tendsto
+      (fun R : ℝ => Complex.I * ((∫ t : ℝ, perronKernel y ((2 : ℂ) + Complex.I * t)) -
+        (∫ t : ℝ, perronKernel y (((-R : ℝ) : ℂ) + Complex.I * t))))
+      atTop (𝓝 (2 * Real.pi * Complex.I * ((y : ℂ) - 1))) := by
+    refine tendsto_const_nhds.congr' ?_
+    filter_upwards [Filter.eventually_ge_atTop (2 : ℝ)] with R hR
+    exact (hR_eq R hR).symm
+  have heq := tendsto_nhds_unique hconst_R hconst_R2
+  have hI : Complex.I ≠ 0 := Complex.I_ne_zero
+  have hpi : (2 * Real.pi : ℂ) ≠ 0 := by simp [Real.pi_ne_zero]
+  have hmul : ∫ t : ℝ, perronKernel y ((2 : ℂ) + Complex.I * t) =
+      2 * Real.pi * ((y : ℂ) - 1) := by
+    apply mul_left_cancel₀ hI
+    calc Complex.I * ∫ t : ℝ, perronKernel y ((2 : ℂ) + Complex.I * t)
+        = 2 * Real.pi * Complex.I * ((y : ℂ) - 1) := heq
+      _ = Complex.I * (2 * Real.pi * ((y : ℂ) - 1)) := by ring
+  rw [hmul]
+  field_simp [hpi]
+
+private lemma smoothed_perron_kernel_integral_lt_one {y : ℝ} (hy : 0 < y) (hy1 : y ≤ 1) :
+    (1 / (2 * Real.pi : ℂ)) * ∫ t : ℝ, perronKernel y ((2 : ℂ) + Complex.I * t) = 0 := by
+  have hint2 : Integrable (fun t : ℝ => perronKernel y ((2 : ℂ) + Complex.I * t)) :=
+    integrable_perronKernel_vert hy (by norm_num) (by norm_num)
+  have hR_eq : ∀ R : ℝ, 2 < R →
+      ∫ t : ℝ, perronKernel y ((2 : ℂ) + Complex.I * t) =
+        ∫ t : ℝ, perronKernel y ((R : ℂ) + Complex.I * t) := by
+    intro R hR2
+    have hintR : Integrable (fun t : ℝ => perronKernel y ((R : ℂ) + Complex.I * t)) :=
+      integrable_perronKernel_vert hy (by linarith) (by linarith)
+    have hrect_zero : ∀ T : ℝ, 0 < T → rectIntegral (perronKernel y) 2 R (-T) T = 0 := by
+      intro T hT
+      refine rectIntegral_eq_zero_of_differentiableOn hR2.le (by linarith) (fun s hs => ?_)
+      have hs_re : 2 ≤ s.re := hs.1.1
+      have hs0 : s ≠ 0 := fun h => by rw [h] at hs_re; simp at hs_re; linarith
+      have hs1 : s ≠ -1 := fun h => by rw [h] at hs_re; simp at hs_re; linarith
+      have hden : s * (s + 1) ≠ 0 := mul_ne_zero hs0 (fun h => hs1 (eq_neg_of_add_eq_zero_left h))
+      exact ((differentiable_cpow_ofReal_add_one hy s).div
+        (differentiableAt_id.mul (differentiableAt_id.add_const 1)) hden).differentiableWithinAt
+    have htend_2 : Tendsto (fun T : ℝ => ∫ t in (-T)..T, perronKernel y ((2 : ℂ) + Complex.I * t))
+        atTop (𝓝 (∫ t : ℝ, perronKernel y ((2 : ℂ) + Complex.I * t))) :=
+      intervalIntegral_tendsto_integral hint2 tendsto_neg_atTop_atBot tendsto_id
+    have htend_R : Tendsto (fun T : ℝ => ∫ t in (-T)..T, perronKernel y ((R : ℂ) + Complex.I * t))
+        atTop (𝓝 (∫ t : ℝ, perronKernel y ((R : ℂ) + Complex.I * t))) :=
+      intervalIntegral_tendsto_integral hintR tendsto_neg_atTop_atBot tendsto_id
+    have htend_rect : Tendsto (fun T : ℝ => rectIntegral (perronKernel y) 2 R (-T) T)
+        atTop (𝓝 (Complex.I * ((∫ t : ℝ, perronKernel y ((R : ℂ) + Complex.I * t)) -
+          (∫ t : ℝ, perronKernel y ((2 : ℂ) + Complex.I * t))))) := by
+      have hcomb := (perronKernel_horiz_tendsto_zero hy hR2.le).add
+        ((htend_R.sub htend_2).const_mul Complex.I)
+      rw [zero_add] at hcomb
+      refine hcomb.congr' ?_
+      filter_upwards [Filter.eventually_gt_atTop (0 : ℝ)] with T _hT
+      exact (rectIntegral_perronKernel_split hy (by norm_num) (by norm_num)
+        (by linarith) (by linarith)).symm
+    have hconst : Tendsto (fun T : ℝ => rectIntegral (perronKernel y) 2 R (-T) T) atTop (𝓝 0) := by
+      refine tendsto_const_nhds.congr' ?_
+      filter_upwards [Filter.eventually_gt_atTop (0 : ℝ)] with T hT
+      exact (hrect_zero T hT).symm
+    have hdiff0 := tendsto_nhds_unique htend_rect hconst
+    have hsub0 : (∫ t : ℝ, perronKernel y ((R : ℂ) + Complex.I * t)) -
+        (∫ t : ℝ, perronKernel y ((2 : ℂ) + Complex.I * t)) = 0 :=
+      (mul_eq_zero.mp hdiff0).resolve_left Complex.I_ne_zero
+    exact (sub_eq_zero.mp hsub0).symm
+  have hR_tendsto_zero : Tendsto
+      (fun R : ℝ => ∫ t : ℝ, perronKernel y ((R : ℂ) + Complex.I * t))
+      atTop (𝓝 0) := by
+    rw [tendsto_zero_iff_norm_tendsto_zero]
+    have hlim0 : Tendsto (fun R : ℝ => Real.pi * R⁻¹) atTop (𝓝 0) := by
+      simpa using tendsto_inv_atTop_zero.const_mul Real.pi
+    refine squeeze_zero' (Eventually.of_forall fun _ => norm_nonneg _) ?_ hlim0
+    filter_upwards [Filter.eventually_ge_atTop (2 : ℝ)] with R hR2
+    have hm : 0 < R := by linarith
+    have hma : R ≤ |R| := le_abs_self R
+    have hma1 : R ≤ |R + 1| := by rw [abs_of_pos (by linarith)]; linarith
+    have hintR := integrable_perronKernel_vert (a := R) hy (by linarith) (by linarith)
+    have hbound := norm_integral_perronKernel_vert_le hy hm hma hma1 hintR
+    have hy_rpow : y ^ (R + 1) ≤ 1 := Real.rpow_le_one hy.le hy1 (by linarith)
+    calc ‖∫ t : ℝ, perronKernel y ((R : ℂ) + Complex.I * t)‖
+        ≤ y ^ (R + 1) * (Real.pi / R) := hbound
+      _ ≤ 1 * (Real.pi / R) := by gcongr
+      _ = Real.pi * R⁻¹ := by ring
+  have hconst_R : Tendsto
+      (fun R : ℝ => ∫ t : ℝ, perronKernel y ((R : ℂ) + Complex.I * t))
+      atTop (𝓝 (∫ t : ℝ, perronKernel y ((2 : ℂ) + Complex.I * t))) := by
+    refine tendsto_const_nhds.congr' ?_
+    filter_upwards [Filter.eventually_gt_atTop (2 : ℝ)] with R hR2
+    exact hR_eq R hR2
+  have hzero : ∫ t : ℝ, perronKernel y ((2 : ℂ) + Complex.I * t) = 0 :=
+    tendsto_nhds_unique hconst_R hR_tendsto_zero
+  rw [hzero, mul_zero]
+
 /-- **Smoothed Perron kernel identity** (`0 < y`):
 `(1 / (2π)) * ∫ t : ℝ, y^(3 + it) / ((2 + it)(3 + it)) = if 1 ≤ y then y - 1 else 0`. -/
 theorem smoothed_perron_kernel_integral {y : ℝ} (hy : 0 < y) :
@@ -389,217 +600,11 @@ theorem smoothed_perron_kernel_integral {y : ℝ} (hy : 0 < y) :
     unfold perronKernel
     congr 2 <;> ring
   rw [hcongr]
-  have hint2 : Integrable (fun t : ℝ => perronKernel y ((2 : ℂ) + Complex.I * t)) :=
-    integrable_perronKernel_vert hy (by norm_num) (by norm_num)
   by_cases hy1 : 1 ≤ y
   · simp only [hy1, ↓reduceIte]
-    have hR_eq : ∀ R : ℝ, 2 ≤ R →
-        Complex.I * ((∫ t : ℝ, perronKernel y ((2 : ℂ) + Complex.I * t)) -
-            (∫ t : ℝ, perronKernel y (((-R : ℝ) : ℂ) + Complex.I * t))) =
-          2 * Real.pi * Complex.I * ((y : ℂ) - 1) := by
-      intro R hR2
-      have hRa0 : (-R : ℝ) ≠ 0 := by linarith
-      have hRa1 : (-R : ℝ) ≠ -1 := by linarith
-      have hintR : Integrable (fun t : ℝ => perronKernel y (((-R : ℝ) : ℂ) + Complex.I * t)) :=
-        integrable_perronKernel_vert hy hRa0 hRa1
-      have hrect_val : ∀ T : ℝ, 0 < T →
-          rectIntegral (perronKernel y) (-R) 2 (-T) T = 2 * Real.pi * Complex.I * ((y : ℂ) - 1) := by
-        intro T hT
-        let P : Finset ℂ := {0, -1}
-        let res : ℂ → ℂ := fun s => if s = 0 then (y : ℂ) else -1
-        have hP : ∀ p ∈ P, p ∈ Set.Ioo (-R) 2 ×ℂ Set.Ioo (-T) T := by
-          intro p hp
-          simp only [P, Finset.mem_insert, Finset.mem_singleton] at hp
-          rcases hp with rfl | rfl
-          · exact ⟨⟨by simp; linarith, by simp⟩, ⟨by simp; linarith, by simp [hT]⟩⟩
-          · exact ⟨⟨by simp; linarith, by simp; norm_num⟩, ⟨by simp; linarith, by simp [hT]⟩⟩
-        have hG : DifferentiableOn ℂ (perronKernel y) (Set.univ \ (P : Set ℂ)) := by
-          intro s hs
-          have hs0 : s ≠ 0 := fun h => hs.2 (by simp [P, h])
-          have hs1 : s ≠ -1 := fun h => hs.2 (by simp [P, h])
-          have hden : s * (s + 1) ≠ 0 := mul_ne_zero hs0 (fun h => hs1 (eq_neg_of_add_eq_zero_left h))
-          exact ((differentiable_cpow_ofReal_add_one hy s).div
-            (differentiableAt_id.mul (differentiableAt_id.add_const 1)) hden).differentiableWithinAt
-        have hres : ∀ p ∈ P, ∃ L : ℂ,
-            Tendsto (fun s => perronKernel y s - res p / (s - p)) (𝓝[≠] p) (𝓝 L) := by
-          intro p hp
-          simp only [P, Finset.mem_insert, Finset.mem_singleton] at hp
-          rcases hp with rfl | rfl
-          · let f₀ : ℂ → ℂ := fun s => (y : ℂ) ^ (s + 1) / (s + 1)
-            have hf₀_diff : DifferentiableAt ℂ f₀ 0 :=
-              (differentiable_cpow_ofReal_add_one hy 0).div
-                (differentiableAt_id.add_const 1) (by norm_num)
-            have hf₀_val : f₀ 0 = res 0 := by
-              simp [f₀, res]
-            refine ⟨deriv f₀ 0, ?_⟩
-            rw [← hf₀_val]
-            refine tendsto_sub_div_of_hasDerivAt hf₀_diff.hasDerivAt ?_
-            have hmem : ({(-1 : ℂ)}ᶜ : Set ℂ) ∈ 𝓝[≠] (0 : ℂ) :=
-              mem_nhdsWithin_of_mem_nhds (isOpen_compl_singleton.mem_nhds (by norm_num))
-            filter_upwards [hmem, self_mem_nhdsWithin] with s hs1 hs0
-            have hs1' : s + 1 ≠ 0 := fun h => hs1 (eq_neg_of_add_eq_zero_left h)
-            have hs0' : s ≠ 0 := hs0
-            unfold perronKernel f₀
-            rw [sub_zero]
-            field_simp [hs0', hs1']
-          · let f₁ : ℂ → ℂ := fun s => (y : ℂ) ^ (s + 1) / s
-            have hf₁_diff : DifferentiableAt ℂ f₁ (-1) :=
-              (differentiable_cpow_ofReal_add_one hy (-1)).div differentiableAt_id (by norm_num)
-            have hf₁_val : f₁ (-1) = res (-1) := by
-              simp [f₁, res]
-            refine ⟨deriv f₁ (-1), ?_⟩
-            rw [← hf₁_val]
-            refine tendsto_sub_div_of_hasDerivAt hf₁_diff.hasDerivAt ?_
-            have hmem : ({(0 : ℂ)}ᶜ : Set ℂ) ∈ 𝓝[≠] (-1 : ℂ) :=
-              mem_nhdsWithin_of_mem_nhds (isOpen_compl_singleton.mem_nhds (by norm_num))
-            filter_upwards [hmem, self_mem_nhdsWithin] with s hs0 hs1
-            have hs0' : s ≠ 0 := hs0
-            have hs1' : s + 1 ≠ 0 := fun h => hs1 (eq_neg_of_add_eq_zero_left h)
-            unfold perronKernel f₁
-            rw [sub_neg_eq_add]
-            field_simp [hs0', hs1']
-        have hres_sum : ∑ p ∈ P, res p = (y : ℂ) - 1 := by
-          have h01 : (0 : ℂ) ∉ ({-1} : Finset ℂ) := by norm_num
-          simp [P, Finset.sum_insert h01, res]
-          ring
-        have hmain := rectIntegral_eq_two_pi_I_mul_sum_res (by linarith : -R < 2) (by linarith : -T < T)
-          isOpen_univ (Set.subset_univ _) P hP (perronKernel y) res hG hres
-        rwa [hres_sum] at hmain
-      have htend_2 : Tendsto (fun T : ℝ => ∫ t in (-T)..T, perronKernel y ((2 : ℂ) + Complex.I * t))
-          atTop (𝓝 (∫ t : ℝ, perronKernel y ((2 : ℂ) + Complex.I * t))) :=
-        intervalIntegral_tendsto_integral hint2 tendsto_neg_atTop_atBot tendsto_id
-      have htend_R : Tendsto (fun T : ℝ => ∫ t in (-T)..T, perronKernel y (((-R : ℝ) : ℂ) + Complex.I * t))
-          atTop (𝓝 (∫ t : ℝ, perronKernel y (((-R : ℝ) : ℂ) + Complex.I * t))) :=
-        intervalIntegral_tendsto_integral hintR tendsto_neg_atTop_atBot tendsto_id
-      have htend_rect : Tendsto (fun T : ℝ => rectIntegral (perronKernel y) (-R) 2 (-T) T)
-          atTop (𝓝 (Complex.I * ((∫ t : ℝ, perronKernel y ((2 : ℂ) + Complex.I * t)) -
-            (∫ t : ℝ, perronKernel y (((-R : ℝ) : ℂ) + Complex.I * t))))) := by
-        have hcomb := (perronKernel_horiz_tendsto_zero hy (by linarith : -R ≤ 2)).add
-          ((htend_2.sub htend_R).const_mul Complex.I)
-        rw [zero_add] at hcomb
-        refine hcomb.congr' ?_
-        filter_upwards [Filter.eventually_gt_atTop (0 : ℝ)] with T _hT
-        exact (rectIntegral_perronKernel_split hy hRa0 hRa1 (by norm_num) (by norm_num)).symm
-      have hconst : Tendsto (fun T : ℝ => rectIntegral (perronKernel y) (-R) 2 (-T) T)
-          atTop (𝓝 (2 * Real.pi * Complex.I * ((y : ℂ) - 1))) := by
-        refine tendsto_const_nhds.congr' ?_
-        filter_upwards [Filter.eventually_gt_atTop (0 : ℝ)] with T hT
-        exact (hrect_val T hT).symm
-      exact tendsto_nhds_unique htend_rect hconst
-    have hR_tendsto_zero : Tendsto
-        (fun R : ℝ => ∫ t : ℝ, perronKernel y (((-R : ℝ) : ℂ) + Complex.I * t))
-        atTop (𝓝 0) := by
-      rw [tendsto_zero_iff_norm_tendsto_zero]
-      have hsub1 : Tendsto (fun R : ℝ => R - 1) atTop atTop :=
-        Filter.tendsto_atTop_atTop.mpr (fun b => ⟨b + 1, fun R hR => by linarith⟩)
-      have hlim0 : Tendsto (fun R : ℝ => Real.pi * (R - 1)⁻¹) atTop (𝓝 0) := by
-        simpa using (tendsto_inv_atTop_zero.comp hsub1).const_mul Real.pi
-      refine squeeze_zero' (Eventually.of_forall fun _ => norm_nonneg _) ?_ hlim0
-      filter_upwards [Filter.eventually_ge_atTop (2 : ℝ)] with R hR
-      have hm : 0 < R - 1 := by linarith
-      have hma : R - 1 ≤ |-R| := by rw [abs_neg, abs_of_nonneg (by linarith)]; linarith
-      have hma1 : R - 1 ≤ |-R + 1| := by
-        rw [show -R + 1 = -(R - 1) by ring, abs_neg, abs_of_pos hm]
-      have hintR := integrable_perronKernel_vert (a := -R) hy (by linarith) (by linarith)
-      have hbound := norm_integral_perronKernel_vert_le hy hm hma hma1 hintR
-      have hy_le : y ^ (-R + 1) ≤ 1 := Real.rpow_le_one_of_one_le_of_nonpos hy1 (by linarith)
-      calc ‖∫ t : ℝ, perronKernel y (((-R : ℝ) : ℂ) + Complex.I * t)‖
-          ≤ y ^ (-R + 1) * (Real.pi / (R - 1)) := hbound
-        _ ≤ 1 * (Real.pi / (R - 1)) := by
-            gcongr
-        _ = Real.pi * (R - 1)⁻¹ := by ring
-    have hconst_R : Tendsto
-        (fun R : ℝ => Complex.I * ((∫ t : ℝ, perronKernel y ((2 : ℂ) + Complex.I * t)) -
-          (∫ t : ℝ, perronKernel y (((-R : ℝ) : ℂ) + Complex.I * t))))
-        atTop (𝓝 (Complex.I * (∫ t : ℝ, perronKernel y ((2 : ℂ) + Complex.I * t)))) := by
-      simpa using ((tendsto_const_nhds.sub hR_tendsto_zero).const_mul Complex.I)
-    have hconst_R2 : Tendsto
-        (fun R : ℝ => Complex.I * ((∫ t : ℝ, perronKernel y ((2 : ℂ) + Complex.I * t)) -
-          (∫ t : ℝ, perronKernel y (((-R : ℝ) : ℂ) + Complex.I * t))))
-        atTop (𝓝 (2 * Real.pi * Complex.I * ((y : ℂ) - 1))) := by
-      refine tendsto_const_nhds.congr' ?_
-      filter_upwards [Filter.eventually_ge_atTop (2 : ℝ)] with R hR
-      exact (hR_eq R hR).symm
-    have heq := tendsto_nhds_unique hconst_R hconst_R2
-    have hI : Complex.I ≠ 0 := Complex.I_ne_zero
-    have hpi : (2 * Real.pi : ℂ) ≠ 0 := by simp [Real.pi_ne_zero]
-    have hmul : ∫ t : ℝ, perronKernel y ((2 : ℂ) + Complex.I * t) =
-        2 * Real.pi * ((y : ℂ) - 1) := by
-      apply mul_left_cancel₀ hI
-      calc Complex.I * ∫ t : ℝ, perronKernel y ((2 : ℂ) + Complex.I * t)
-          = 2 * Real.pi * Complex.I * ((y : ℂ) - 1) := heq
-        _ = Complex.I * (2 * Real.pi * ((y : ℂ) - 1)) := by ring
-    rw [hmul]
-    field_simp [hpi]
+    exact smoothed_perron_kernel_integral_ge_one hy1
   · simp only [hy1, ↓reduceIte]
-    have hy_le : y ≤ 1 := le_of_not_ge hy1
-    have hR_eq : ∀ R : ℝ, 2 < R →
-        ∫ t : ℝ, perronKernel y ((2 : ℂ) + Complex.I * t) =
-          ∫ t : ℝ, perronKernel y ((R : ℂ) + Complex.I * t) := by
-      intro R hR2
-      have hintR : Integrable (fun t : ℝ => perronKernel y ((R : ℂ) + Complex.I * t)) :=
-        integrable_perronKernel_vert hy (by linarith) (by linarith)
-      have hrect_zero : ∀ T : ℝ, 0 < T → rectIntegral (perronKernel y) 2 R (-T) T = 0 := by
-        intro T hT
-        refine rectIntegral_eq_zero_of_differentiableOn hR2.le (by linarith) (fun s hs => ?_)
-        have hs_re : 2 ≤ s.re := hs.1.1
-        have hs0 : s ≠ 0 := fun h => by rw [h] at hs_re; simp at hs_re; linarith
-        have hs1 : s ≠ -1 := fun h => by rw [h] at hs_re; simp at hs_re; linarith
-        have hden : s * (s + 1) ≠ 0 := mul_ne_zero hs0 (fun h => hs1 (eq_neg_of_add_eq_zero_left h))
-        exact ((differentiable_cpow_ofReal_add_one hy s).div
-          (differentiableAt_id.mul (differentiableAt_id.add_const 1)) hden).differentiableWithinAt
-      have htend_2 : Tendsto (fun T : ℝ => ∫ t in (-T)..T, perronKernel y ((2 : ℂ) + Complex.I * t))
-          atTop (𝓝 (∫ t : ℝ, perronKernel y ((2 : ℂ) + Complex.I * t))) :=
-        intervalIntegral_tendsto_integral hint2 tendsto_neg_atTop_atBot tendsto_id
-      have htend_R : Tendsto (fun T : ℝ => ∫ t in (-T)..T, perronKernel y ((R : ℂ) + Complex.I * t))
-          atTop (𝓝 (∫ t : ℝ, perronKernel y ((R : ℂ) + Complex.I * t))) :=
-        intervalIntegral_tendsto_integral hintR tendsto_neg_atTop_atBot tendsto_id
-      have htend_rect : Tendsto (fun T : ℝ => rectIntegral (perronKernel y) 2 R (-T) T)
-          atTop (𝓝 (Complex.I * ((∫ t : ℝ, perronKernel y ((R : ℂ) + Complex.I * t)) -
-            (∫ t : ℝ, perronKernel y ((2 : ℂ) + Complex.I * t))))) := by
-        have hcomb := (perronKernel_horiz_tendsto_zero hy hR2.le).add
-          ((htend_R.sub htend_2).const_mul Complex.I)
-        rw [zero_add] at hcomb
-        refine hcomb.congr' ?_
-        filter_upwards [Filter.eventually_gt_atTop (0 : ℝ)] with T _hT
-        exact (rectIntegral_perronKernel_split hy (by norm_num) (by norm_num)
-          (by linarith) (by linarith)).symm
-      have hconst : Tendsto (fun T : ℝ => rectIntegral (perronKernel y) 2 R (-T) T) atTop (𝓝 0) := by
-        refine tendsto_const_nhds.congr' ?_
-        filter_upwards [Filter.eventually_gt_atTop (0 : ℝ)] with T hT
-        exact (hrect_zero T hT).symm
-      have hdiff0 := tendsto_nhds_unique htend_rect hconst
-      have hsub0 : (∫ t : ℝ, perronKernel y ((R : ℂ) + Complex.I * t)) -
-          (∫ t : ℝ, perronKernel y ((2 : ℂ) + Complex.I * t)) = 0 :=
-        (mul_eq_zero.mp hdiff0).resolve_left Complex.I_ne_zero
-      exact (sub_eq_zero.mp hsub0).symm
-    have hR_tendsto_zero : Tendsto
-        (fun R : ℝ => ∫ t : ℝ, perronKernel y ((R : ℂ) + Complex.I * t))
-        atTop (𝓝 0) := by
-      rw [tendsto_zero_iff_norm_tendsto_zero]
-      have hlim0 : Tendsto (fun R : ℝ => Real.pi * R⁻¹) atTop (𝓝 0) := by
-        simpa using tendsto_inv_atTop_zero.const_mul Real.pi
-      refine squeeze_zero' (Eventually.of_forall fun _ => norm_nonneg _) ?_ hlim0
-      filter_upwards [Filter.eventually_ge_atTop (2 : ℝ)] with R hR2
-      have hm : 0 < R := by linarith
-      have hma : R ≤ |R| := le_abs_self R
-      have hma1 : R ≤ |R + 1| := by rw [abs_of_pos (by linarith)]; linarith
-      have hintR := integrable_perronKernel_vert (a := R) hy (by linarith) (by linarith)
-      have hbound := norm_integral_perronKernel_vert_le hy hm hma hma1 hintR
-      have hy_rpow : y ^ (R + 1) ≤ 1 := Real.rpow_le_one hy.le hy_le (by linarith)
-      calc ‖∫ t : ℝ, perronKernel y ((R : ℂ) + Complex.I * t)‖
-          ≤ y ^ (R + 1) * (Real.pi / R) := hbound
-        _ ≤ 1 * (Real.pi / R) := by gcongr
-        _ = Real.pi * R⁻¹ := by ring
-    have hconst_R : Tendsto
-        (fun R : ℝ => ∫ t : ℝ, perronKernel y ((R : ℂ) + Complex.I * t))
-        atTop (𝓝 (∫ t : ℝ, perronKernel y ((2 : ℂ) + Complex.I * t))) := by
-      refine tendsto_const_nhds.congr' ?_
-      filter_upwards [Filter.eventually_gt_atTop (2 : ℝ)] with R hR2
-      exact hR_eq R hR2
-    have hzero : ∫ t : ℝ, perronKernel y ((2 : ℂ) + Complex.I * t) = 0 :=
-      tendsto_nhds_unique hconst_R hR_tendsto_zero
-    rw [hzero, mul_zero]
+    exact smoothed_perron_kernel_integral_lt_one hy (le_of_not_ge hy1)
 
 private lemma cpow_div_nat_mul_self {x : ℝ} (hx : 0 < x) {n : ℕ} (hn : n ≠ 0) (s : ℂ) :
     (n : ℂ) ^ (-s) * (x : ℂ) ^ (s + 1) =
@@ -694,7 +699,7 @@ theorem psi1_eq_smoothed_perron {x : ℝ} (hx : 1 ≤ x) :
             (2 + Complex.I * t) n‖ =
           ‖LSeries.term (fun k => (ArithmeticFunction.vonMangoldt k : ℂ)) (2 : ℂ) n‖ := by
         rw [LSeries.term_of_ne_zero hn, LSeries.term_of_ne_zero hn, norm_div, norm_div,
-          ← Complex.ofReal_natCast, cpow_ofReal_norm hn_pos, cpow_ofReal_norm hn_pos]
+          ← Complex.ofReal_natCast, norm_ofReal_cpow hn_pos, norm_ofReal_cpow hn_pos]
         simp
       have hker_norm : ‖perronKernel x ((2 : ℂ) + Complex.I * t)‖ ≤
           x ^ (3 : ℝ) * (2 ^ 2 + t ^ 2)⁻¹ := by

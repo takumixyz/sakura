@@ -86,20 +86,13 @@ lemma rectIntegral_const_mul (w : ℂ) (f : ℂ → ℂ) (a b c d : ℝ) :
   rw [h1, h2]
   ring
 
-private lemma intervalIntegrable_fun_sum {ι : Type*} (s : Finset ι) (f : ι → ℝ → ℂ) {a b : ℝ}
+private lemma intervalIntegrable_sum_apply {ι : Type*} (s : Finset ι) (f : ι → ℝ → ℂ) {a b : ℝ}
     (hf : ∀ i ∈ s, IntervalIntegrable (f i) volume a b) :
-    IntervalIntegrable (fun x => ∑ i ∈ s, f i x) volume a b := by
-  classical
-  induction s using Finset.induction_on with
-  | empty =>
-    simp
-  | insert i s his ih =>
-    have h1 := hf i (Finset.mem_insert_self i s)
-    have h2 := ih (fun j hj => hf j (Finset.mem_insert_of_mem hj))
-    have hcongr : (fun x : ℝ => ∑ j ∈ insert i s, f j x) = (fun x : ℝ => f i x + ∑ j ∈ s, f j x) := by
-      ext x; exact Finset.sum_insert his
-    rw [hcongr]
-    exact h1.add h2
+    IntervalIntegrable (fun t : ℝ => ∑ i ∈ s, f i t) volume a b := by
+  have hEq : (fun t : ℝ => ∑ i ∈ s, f i t) = ∑ i ∈ s, f i :=
+    funext fun t => (Finset.sum_apply t s f).symm
+  rw [hEq]
+  exact IntervalIntegrable.sum s hf
 
 lemma rectIntegral_finset_sum {ι : Type*} (s : Finset ι) (f : ι → ℂ → ℂ) {a b c d : ℝ}
     (hc : ∀ i ∈ s, IntervalIntegrable (fun x : ℝ => f i (x + Complex.I * c)) volume a b)
@@ -125,10 +118,14 @@ lemma rectIntegral_finset_sum {ι : Type*} (s : Finset ι) (f : ι → ℂ → �
       fun j hj => hb j (Finset.mem_insert_of_mem hj)
     have ha_s : ∀ j ∈ s, IntervalIntegrable (fun y : ℝ => f j (a + Complex.I * y)) volume c d :=
       fun j hj => ha j (Finset.mem_insert_of_mem hj)
-    have hsum_c := intervalIntegrable_fun_sum s (fun j x => f j (x + Complex.I * c)) hc_s
-    have hsum_d := intervalIntegrable_fun_sum s (fun j x => f j (x + Complex.I * d)) hd_s
-    have hsum_b := intervalIntegrable_fun_sum s (fun j y => f j (b + Complex.I * y)) hb_s
-    have hsum_a := intervalIntegrable_fun_sum s (fun j y => f j (a + Complex.I * y)) ha_s
+    have hsum_c : IntervalIntegrable (fun x : ℝ => ∑ j ∈ s, f j (x + Complex.I * c)) volume a b :=
+      intervalIntegrable_sum_apply s _ hc_s
+    have hsum_d : IntervalIntegrable (fun x : ℝ => ∑ j ∈ s, f j (x + Complex.I * d)) volume a b :=
+      intervalIntegrable_sum_apply s _ hd_s
+    have hsum_b : IntervalIntegrable (fun y : ℝ => ∑ j ∈ s, f j (b + Complex.I * y)) volume c d :=
+      intervalIntegrable_sum_apply s _ hb_s
+    have hsum_a : IntervalIntegrable (fun y : ℝ => ∑ j ∈ s, f j (a + Complex.I * y)) volume c d :=
+      intervalIntegrable_sum_apply s _ ha_s
     have hcongr : (fun z : ℂ => ∑ j ∈ insert i s, f j z) =
         (fun z : ℂ => f i z + ∑ j ∈ s, f j z) := by
       ext z; exact Finset.sum_insert his
@@ -626,10 +623,10 @@ theorem rectIntegral_eq_two_pi_I_mul_sum_res
   have hG_eq : G = (fun s => H s + ∑ p ∈ P, res p / (s - p)) := by
     ext s; dsimp [H]; ring
   rw [hG_eq, rectIntegral_add hint_H_c hint_H_d hint_H_b hint_H_a
-      (intervalIntegrable_fun_sum P _ hint_pole_c)
-      (intervalIntegrable_fun_sum P _ hint_pole_d)
-      (intervalIntegrable_fun_sum P _ hint_pole_b)
-      (intervalIntegrable_fun_sum P _ hint_pole_a),
+      (intervalIntegrable_sum_apply P _ hint_pole_c)
+      (intervalIntegrable_sum_apply P _ hint_pole_d)
+      (intervalIntegrable_sum_apply P _ hint_pole_b)
+      (intervalIntegrable_sum_apply P _ hint_pole_a),
     hH_rect_zero, zero_add,
     rectIntegral_finset_sum P (fun p s => res p / (s - p)) hint_pole_c hint_pole_d hint_pole_b hint_pole_a]
   have h_each : ∑ p ∈ P, rectIntegral (fun s => res p / (s - p)) a b c d =

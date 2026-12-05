@@ -28,34 +28,6 @@ private lemma cpow_ofReal_add_one {x : ℝ} (hx : 0 < x) (s : ℂ) :
   congr 1
   ring
 
-private lemma hasDerivAt_ofReal_cpow {x : ℝ} (hx : 0 < x) (w : ℂ) :
-    HasDerivAt (fun t : ℝ => (t : ℂ) ^ w) (w * (x : ℂ) ^ (w - 1)) x := by
-  have hmem : (x : ℂ) ∈ Complex.slitPlane := Complex.ofReal_mem_slitPlane.mpr hx
-  have hg : HasFDerivAt (fun z : ℂ => z ^ w) (ContinuousLinearMap.smulRight (1 : ℂ →L[ℂ] ℂ) (w * (x : ℂ) ^ (w - 1))) (x : ℂ) :=
-    (Complex.hasStrictDerivAt_cpow_const hmem).hasDerivAt.hasFDerivAt
-  have hgR : HasFDerivAt (fun z : ℂ => z ^ w)
-      ((ContinuousLinearMap.smulRight (1 : ℂ →L[ℂ] ℂ) (w * (x : ℂ) ^ (w - 1))).restrictScalars ℝ) (x : ℂ) :=
-    hg.restrictScalars ℝ
-  have hcomp : HasDerivAt (fun t : ℝ => (t : ℂ) ^ w)
-      ((ContinuousLinearMap.restrictScalars ℝ
-        (ContinuousLinearMap.smulRight (1 : ℂ →L[ℂ] ℂ) (w * (x : ℂ) ^ (w - 1)))) ((1 : ℝ) : ℂ)) x := by
-    simpa only [Function.comp_def, Complex.ofRealCLM_apply] using
-      hgR.comp_hasDerivAt x Complex.ofRealCLM.hasDerivAt
-  refine hcomp.congr_deriv ?_
-  simp
-
-private lemma norm_ofReal_cpow {x : ℝ} (hx : 0 < x) (w : ℂ) :
-    ‖(x : ℂ) ^ w‖ = x ^ w.re := by
-  simpa [Real.norm_eq_abs, abs_of_pos hx] using Complex.norm_cpow_eq_rpow_re_of_pos hx w
-
-private lemma aestronglyMeasurable_ofReal_cpow (w : ℂ) :
-    AEStronglyMeasurable (fun x : ℝ => (x : ℂ) ^ w) (volume.restrict (Set.Ioi (1 : ℝ))) := by
-  refine ContinuousOn.aestronglyMeasurable ?_ measurableSet_Ioi
-  intro x hx
-  have hcont : ContinuousAt (fun t : ℝ => (t : ℂ) ^ w) x :=
-    (hasDerivAt_ofReal_cpow (lt_trans zero_lt_one hx) w).continuousAt
-  exact hcont.continuousWithinAt
-
 lemma integrableOn_psi_mul_cpow {s : ℂ} (hs : 1 < s.re) :
     IntegrableOn (fun x : ℝ => (Chebyshev.psi x : ℂ) * (x : ℂ) ^ (-(s + 1)))
       (Set.Ioi (1 : ℝ)) volume := by

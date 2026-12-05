@@ -1,34 +1,49 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-LEAN_FILES=(
-  "VonKoch/Defs.lean"
-  "VonKoch/AbelSummation.lean"
-  "VonKoch/MellinTransform.lean"
-  "VonKoch/Necessity.lean"
-  "VonKoch/EulerMaclaurinZeta.lean"
-  "VonKoch/RectResidue.lean"
-  "VonKoch/SmoothedPerron.lean"
-  "VonKoch/ZeroCountAndLogDeriv.lean"
-  "VonKoch/Sufficiency.lean"
-  "VonKoch.lean"
-)
+cd "$(dirname "$0")/.."
 
-echo "=== [1/5] Toolchain and Lake Build ==="
-lean --version
-lake --version
-lake build
-
-echo ""
-echo "=== [2/5] Strict Compiler Check (-DwarningAsError=true) ==="
-for f in "${LEAN_FILES[@]}"; do
-  echo "Checking ${f}..."
-  lake env lean -DwarningAsError=true "${f}"
+SKIP_BUILD=0
+for arg in "$@"; do
+  case "$arg" in
+    --skip-build)
+      SKIP_BUILD=1
+      ;;
+    *)
+      echo "Unknown argument: $arg" >&2
+      echo "Usage: $0 [--skip-build]" >&2
+      exit 2
+      ;;
+  esac
 done
 
+echo "=== Von Koch RH Equivalence Formalization Verification ==="
+echo "Working directory: $(pwd)"
+echo "Toolchain: $(cat lean-toolchain)"
+lean --version
+
+if [ "$SKIP_BUILD" -eq 0 ]; then
+  echo ""
+  echo "[1/5] Building entire project..."
+  lake build VonKoch
+else
+  echo ""
+  echo "[1/5] Skipping lake build (--skip-build)"
+fi
+
 echo ""
-echo "=== [3/5] Theorem Signatures & Axiom Audit ==="
-lake env lean --stdin <<'EOF'
+echo "[2/5] Checking all 10 Lean modules with -DwarningAsError=true..."
+for f in VonKoch/*.lean VonKoch.lean; do
+  lake env lean -DwarningAsError=true "$f"
+done
+echo "Zero warnings across all 10 files."
+
+echo ""
+echo "[3/5] Auditing axioms for all public theorems..."
+AXIOM_LOG="$(mktemp)"
+trap 'rm -f "$AXIOM_LOG"' EXIT
+
+lake env lean --stdin <<'EOF' > "$AXIOM_LOG"
 import VonKoch
 
 #check VonKoch.von_koch_elementary_equiv
@@ -39,6 +54,7 @@ import VonKoch
 #check VonKoch.psiBound_of_riemannHypothesis
 #check VonKoch.kochBound_of_riemannHypothesis
 #check VonKoch.riemannZeta_ne_zero_of_real
+#check VonKoch.logDeriv_zeta_bound_neg_quarter
 
 #print axioms VonKoch.von_koch_elementary_equiv
 #print axioms VonKoch.von_koch_necessity
@@ -48,12 +64,153 @@ import VonKoch
 #print axioms VonKoch.psiBound_of_riemannHypothesis
 #print axioms VonKoch.kochBound_of_riemannHypothesis
 #print axioms VonKoch.riemannZeta_ne_zero_of_real
+#print axioms VonKoch.logDeriv_zeta_bound_neg_quarter
 EOF
 
-echo ""
-echo "=== [4/5] Cheat-Scan (sorry/admit/axiom/unsafe/implemented_by/native_decide/partial/ring_nf/nlinarith) ==="
-grep -rnE "sorry|admit|^\s*axiom\b|unsafe|implemented_by|native_decide|partial|ring_nf|nlinarith" VonKoch.lean VonKoch/ || true
+cat "$AXIOM_LOG"
+
+python3 - "$AXIOM_LOG" <<'PY'
+import re
+import sys
+
+log_path = sys.argv[1]
+with open(log_path, "r", encoding="utf-8") as f:
+    text = f.read()
+
+expected = [
+    "VonKoch.von_koch_elementary_equiv",
+    "VonKoch.von_koch_necessity",
+    "VonKoch.von_koch_sufficiency",
+    "VonKoch.von_koch_equivalence",
+    "VonKoch.zero_count_bound_unconditional",
+    "VonKoch.psiBound_of_riemannHypothesis",
+    "VonKoch.kochBound_of_riemannHypothesis",
+    "VonKoch.riemannZeta_ne_zero_of_real",
+    "VonKoch.logDeriv_zeta_bound_neg_quarter",
+]
+allowed = {"propext", "Classical.choice", "Quot.sound"}
+
+found = {}
+for line in text.splitlines():
+    m_dep = re.match(r"^'([^']+)'\s+depends on axioms:\s*\[([^\]]*)\]\s*$", line.strip())
+    if m_dep:
+        thm = m_dep.group(1)
+        axioms = [x.strip() for x in m_dep.group(2).split(",") if x.strip()]
+        found[thm] = axioms
+        continue
+    m_none = re.match(r"^'([^']+)'\s+does not depend on any axioms\s*$", line.strip())
+    if m_none:
+        found[m_none.group(1)] = []
+
+errors = []
+for thm in expected:
+    if thm not in found:
+        errors.append(f"Missing '#print axioms' output for {thm}")
+        continue
+    disallowed = [ax for ax in found[thm] if ax not in allowed]
+    if disallowed:
+        errors.append(f"{thm} uses disallowed axioms: {disallowed}")
+
+if errors:
+    for err in errors:
+        print(f"AXIOM AUDIT FAILED: {err}", file=sys.stderr)
+    sys.exit(1)
+
+print("AXIOM AUDIT PASSED: all 9 theorems depend only on standard Lean axioms {propext, Classical.choice, Quot.sound}.")
+PY
 
 echo ""
-echo "=== [5/5] Source SHA-256 Checksums ==="
-sha256sum "${LEAN_FILES[@]}"
+echo "[4/5] Scanning Lean sources (comments and strings stripped) for forbidden constructs..."
+python3 - <<'PY'
+import pathlib
+import re
+import sys
+
+def strip_lean_comments_and_strings(src: str) -> str:
+    out = []
+    i = 0
+    n = len(src)
+    block_depth = 0
+    in_string = False
+    while i < n:
+        ch = src[i]
+        nxt = src[i + 1] if i + 1 < n else ""
+        if block_depth > 0:
+            if ch == "/" and nxt == "-":
+                block_depth += 1
+                out.append("  ")
+                i += 2
+            elif ch == "-" and nxt == "/":
+                block_depth -= 1
+                out.append("  ")
+                i += 2
+            else:
+                out.append("\n" if ch == "\n" else " ")
+                i += 1
+            continue
+        if in_string:
+            if ch == "\\" and i + 1 < n:
+                out.append("  ")
+                i += 2
+            elif ch == '"':
+                in_string = False
+                out.append(" ")
+                i += 1
+            else:
+                out.append("\n" if ch == "\n" else " ")
+                i += 1
+            continue
+        if ch == "-" and nxt == "-":
+            while i < n and src[i] != "\n":
+                out.append(" ")
+                i += 1
+            continue
+        if ch == "/" and nxt == "-":
+            block_depth = 1
+            out.append("  ")
+            i += 2
+            continue
+        if ch == '"':
+            in_string = True
+            out.append(" ")
+            i += 1
+            continue
+        out.append(ch)
+        i += 1
+    return "".join(out)
+
+pattern = re.compile(
+    r"\b(sorry|admit|axiom|sorryAx|unsafe|implemented_by|native_decide|partial|csimp|ofReduceBool|trustCompiler)\b"
+)
+
+files = sorted(pathlib.Path("VonKoch").rglob("*.lean")) + [pathlib.Path("VonKoch.lean")]
+hits = []
+for p in files:
+    raw = p.read_text(encoding="utf-8")
+    stripped = strip_lean_comments_and_strings(raw)
+    for lineno, line in enumerate(stripped.splitlines(), 1):
+        for m in pattern.finditer(line):
+            hits.append(f"{p}:{lineno}: forbidden token '{m.group(1)}'")
+
+if hits:
+    for h in hits:
+        print(f"CHEAT SCAN FAILED: {h}", file=sys.stderr)
+    sys.exit(1)
+
+print(f"CHEAT SCAN PASSED: {len(files)} Lean files clean (0 forbidden tokens).")
+PY
+
+echo ""
+echo "[5/5] Generating SHA-256 checksums..."
+if command -v sha256sum >/dev/null 2>&1; then
+  SHA_CMD="sha256sum"
+elif command -v shasum >/dev/null 2>&1; then
+  SHA_CMD="shasum -a 256"
+else
+  echo "Neither sha256sum nor shasum found" >&2
+  exit 1
+fi
+
+$SHA_CMD VonKoch/*.lean VonKoch.lean lean-toolchain lakefile.toml lake-manifest.json
+echo ""
+echo "Verification complete."
