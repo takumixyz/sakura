@@ -11,7 +11,7 @@ repository-code: "https://github.com/YOUR_GITHUB_USERNAME/von-koch-lean4"
 doi: "10.5281/zenodo.XXXXXXX"
 version: 1.0.0
 license: Apache-2.0
-date-released: 2026-12-05
+date-released: "2026-12-05"
 keywords:
   - Lean 4
   - Mathlib4

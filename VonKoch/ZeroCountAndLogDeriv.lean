@@ -979,7 +979,7 @@ private lemma norm_canonicalFactor_at_zero_of_mem_divisor_ball {c i : ℂ} (hc :
   · rw [hcf_norm]; exact div_le_self hR_pos.le hi_gt1.le
 
 /-- Step B1: Bound on the ball canonical-factor sum at `0`. -/
-private lemma ecanonical_h_log_zero_ball_term (B₀ : ℝ) (t : ℝ) {h : ℂ → ℂ}
+private lemma ecanonical_h_log_zero_ball_term (B₀ : ℝ) (hB₀_pos : 0 < B₀) (t : ℝ) {h : ℂ → ℂ}
     (D : Complex.ECanonicalDecomp (fun w => zetaMulSubOne ((2 + Complex.I * t) + w)) h (11 / 4 : ℝ))
     (hdiv_ball_le :
       ∑ᶠ u, (MeromorphicOn.divisor (fun w => zetaMulSubOne ((2 + Complex.I * t) + w))
@@ -1016,8 +1016,7 @@ private lemma ecanonical_h_log_zero_ball_term (B₀ : ℝ) (t : ℝ) {h : ℂ �
       Real.log (11 / 4) * (MeromorphicOn.divisor f (Metric.ball 0 (11 / 4 : ℝ)) i : ℝ) := by
     intro i
     by_cases hib : i ∈ (MeromorphicOn.divisor f (Metric.ball 0 (11 / 4 : ℝ))).support
-    · obtain ⟨_, _, hleR⟩ := norm_canonicalFactor_at_zero_of_mem_divisor_ball (by simp [c]) hib
-      have hge1 := (norm_canonicalFactor_at_zero_of_mem_divisor_ball (by simp [c]) hib).2.1
+    · obtain ⟨_, hge1, hleR⟩ := norm_canonicalFactor_at_zero_of_mem_divisor_ball (by simp [c]) hib
       have hlog_le := Real.log_le_log (by linarith) hleR
       exact (mul_le_mul_of_nonneg_left hlog_le (hdiv_nonneg i)).trans_eq (mul_comm _ _)
     · have h0 : (MeromorphicOn.divisor f (Metric.ball 0 (11 / 4 : ℝ)) i : ℝ) = 0 := by
@@ -1027,11 +1026,7 @@ private lemma ecanonical_h_log_zero_ball_term (B₀ : ℝ) (t : ℝ) {h : ℂ �
   constructor
   · have h0_le := finsum_nonneg hnonneg
     have hpos_prod : 0 ≤ Real.log (11 / 4) * B₀ * Real.log (|t| + 10) := by
-      have : 0 ≤ B₀ := by
-        have h0_sum : 0 ≤ ∑ᶠ u, (MeromorphicOn.divisor f (Metric.ball 0 (11 / 4 : ℝ)) u : ℝ) :=
-          finsum_nonneg hdiv_nonneg
-        have hl10 : 0 < Real.log (|t| + 10) := Real.log_pos (by linarith [abs_nonneg t])
-        nlinarith [mul_le_mul_of_nonneg_right (by linarith [hdiv_ball_le, h0_sum] : 0 ≤ B₀ * Real.log (|t| + 10)) (inv_nonneg.2 hl10.le)]
+      have : 0 ≤ B₀ := hB₀_pos.le
       have hl10 : 0 ≤ Real.log (|t| + 10) := Real.log_nonneg (by linarith [abs_nonneg t])
       have hl11 : 0 ≤ Real.log (11 / 4) := Real.log_nonneg (by norm_num)
       positivity
@@ -1118,7 +1113,7 @@ private lemma ecanonical_h_log_zero_f0_term (t : ℝ) :
     exact hlog_hi
 
 /-- Step B: Absolute bound on `Real.log ‖h 0‖`. -/
-private lemma ecanonical_h_log_zero_abs (B₀ : ℝ) (_hB₀_pos : 0 < B₀) (t : ℝ) {h : ℂ → ℂ}
+private lemma ecanonical_h_log_zero_abs (B₀ : ℝ) (hB₀_pos : 0 < B₀) (t : ℝ) {h : ℂ → ℂ}
     (D : Complex.ECanonicalDecomp (fun w => zetaMulSubOne ((2 + Complex.I * t) + w)) h (11 / 4 : ℝ))
     (hf0_ord : meromorphicOrderAt (fun w => zetaMulSubOne ((2 + Complex.I * t) + w)) 0 = 0)
     (hdiv_ball_le :
@@ -1135,7 +1130,7 @@ private lemma ecanonical_h_log_zero_abs (B₀ : ℝ) (_hB₀_pos : 0 < B₀) (t 
     (analyticOnNhd_zetaMulSubOne_shift c).mono (Set.subset_univ _)
   have hf0_ne : f 0 ≠ 0 := by simpa [f, c] using zetaMulSubOne_two_add_I_mul_ne_zero t
   have h0_eq := D.log_norm_eq (by simp [hR_pos.le]) hf0_ord hR_pos
-  have hterm_b := ecanonical_h_log_zero_ball_term B₀ t D hdiv_ball_le
+  have hterm_b := ecanonical_h_log_zero_ball_term B₀ hB₀_pos t D hdiv_ball_le
   have hterm_s := ecanonical_h_log_zero_sphere_term B₀ t hdiv_sphere_le
   have hterm_f0 : |Real.log ‖f 0‖| ≤ 3 * Real.log (|t| + 10) := by
     simpa [f, c] using ecanonical_h_log_zero_f0_term t

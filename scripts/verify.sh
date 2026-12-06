@@ -4,14 +4,18 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 SKIP_BUILD=0
+CLEAN_BUILD=0
 for arg in "$@"; do
   case "$arg" in
     --skip-build)
       SKIP_BUILD=1
       ;;
+    --clean)
+      CLEAN_BUILD=1
+      ;;
     *)
       echo "Unknown argument: $arg" >&2
-      echo "Usage: $0 [--skip-build]" >&2
+      echo "Usage: $0 [--clean] [--skip-build]" >&2
       exit 2
       ;;
   esac
@@ -21,6 +25,12 @@ echo "=== Von Koch RH Equivalence Formalization Verification ==="
 echo "Working directory: $(pwd)"
 echo "Toolchain: $(cat lean-toolchain)"
 lean --version
+
+if [ "$CLEAN_BUILD" -eq 1 ]; then
+  echo ""
+  echo "[0/5] Cleaning cached VonKoch build outputs (--clean)..."
+  rm -rf .lake/build/lib/lean/VonKoch* .lake/build/ir/VonKoch*
+fi
 
 if [ "$SKIP_BUILD" -eq 0 ]; then
   echo ""
@@ -33,10 +43,16 @@ fi
 
 echo ""
 echo "[2/5] Checking all 10 Lean modules with -DwarningAsError=true..."
-for f in VonKoch/*.lean VonKoch.lean; do
+LEAN_FILES=()
+while IFS= read -r f; do
+  LEAN_FILES+=("$f")
+done < <(find VonKoch -name '*.lean' | LC_ALL=C sort)
+LEAN_FILES+=("VonKoch.lean")
+
+for f in "${LEAN_FILES[@]}"; do
   lake env lean -DwarningAsError=true "$f"
 done
-echo "Zero warnings across all 10 files."
+echo "Zero warnings across all ${#LEAN_FILES[@]} files."
 
 echo ""
 echo "[3/5] Auditing axioms for all public theorems..."
@@ -55,6 +71,7 @@ import VonKoch
 #check VonKoch.kochBound_of_riemannHypothesis
 #check VonKoch.riemannZeta_ne_zero_of_real
 #check VonKoch.logDeriv_zeta_bound_neg_quarter
+#check VonKoch.psi1_explicit_formula
 
 #print axioms VonKoch.von_koch_elementary_equiv
 #print axioms VonKoch.von_koch_necessity
@@ -65,6 +82,7 @@ import VonKoch
 #print axioms VonKoch.kochBound_of_riemannHypothesis
 #print axioms VonKoch.riemannZeta_ne_zero_of_real
 #print axioms VonKoch.logDeriv_zeta_bound_neg_quarter
+#print axioms VonKoch.psi1_explicit_formula
 EOF
 
 cat "$AXIOM_LOG"
@@ -87,6 +105,7 @@ expected = [
     "VonKoch.kochBound_of_riemannHypothesis",
     "VonKoch.riemannZeta_ne_zero_of_real",
     "VonKoch.logDeriv_zeta_bound_neg_quarter",
+    "VonKoch.psi1_explicit_formula",
 ]
 allowed = {"propext", "Classical.choice", "Quot.sound"}
 
@@ -116,7 +135,7 @@ if errors:
         print(f"AXIOM AUDIT FAILED: {err}", file=sys.stderr)
     sys.exit(1)
 
-print("AXIOM AUDIT PASSED: all 9 theorems depend only on standard Lean axioms {propext, Classical.choice, Quot.sound}.")
+print("AXIOM AUDIT PASSED: all 10 theorems depend only on standard Lean axioms {propext, Classical.choice, Quot.sound}.")
 PY
 
 echo ""
@@ -170,6 +189,14 @@ def strip_lean_comments_and_strings(src: str) -> str:
             out.append("  ")
             i += 2
             continue
+        if ch == "'" and i + 3 < n and nxt == "\\" and src[i + 3] == "'":
+            out.append("    ")
+            i += 4
+            continue
+        if ch == "'" and i + 2 < n and src[i + 2] == "'" and nxt not in ("\n", "\\"):
+            out.append("   ")
+            i += 3
+            continue
         if ch == '"':
             in_string = True
             out.append(" ")
@@ -211,6 +238,6 @@ else
   exit 1
 fi
 
-$SHA_CMD VonKoch/*.lean VonKoch.lean lean-toolchain lakefile.toml lake-manifest.json
+$SHA_CMD "${LEAN_FILES[@]}" lean-toolchain lakefile.toml lake-manifest.json
 echo ""
 echo "Verification complete."

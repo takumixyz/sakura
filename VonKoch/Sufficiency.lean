@@ -29,7 +29,7 @@ noncomputable def posZerosGtTwo (T : ℝ) : Finset ℂ :=
 noncomputable def zeroCountGtTwo (T t : ℝ) : ℝ :=
   ∑ ρ ∈ posZerosGtTwo T, if ρ.im ≤ t then (zetaZeroMult ρ : ℝ) else 0
 
-lemma zeroCountGtTwo_le_sum {T t : ℝ} (_ht2 : 2 ≤ t) (htT : t ≤ T) :
+lemma zeroCountGtTwo_le_sum {T t : ℝ} (htT : t ≤ T) :
     zeroCountGtTwo T t ≤ ∑ ρ ∈ posZeros t, (zetaZeroMult ρ : ℝ) := by
   rw [zeroCountGtTwo, ← Finset.sum_filter]
   refine Finset.sum_le_sum_of_subset_of_nonneg ?_ (fun _ _ _ => Nat.cast_nonneg _)
@@ -236,7 +236,7 @@ lemma sum_inv_gamma_bound :
       _ ≤ (C₀ / (Real.log 2) ^ 2) * (Real.log T) ^ 2 := by gcongr
   have hterm1 : zeroCountGtTwo T T / T ≤ (A / Real.log 2) * (Real.log T) ^ 2 := by
     have hle_sum : zeroCountGtTwo T T ≤ ∑ ρ ∈ posZeros T, (zetaZeroMult ρ : ℝ) :=
-      zeroCountGtTwo_le_sum hT le_rfl
+      zeroCountGtTwo_le_sum le_rfl
     have hle_AT : zeroCountGtTwo T T ≤ A * T * Real.log T :=
       le_trans hle_sum (hcount T hT)
     have hlogT_nonneg : 0 ≤ Real.log T := le_trans hlog2.le hlogT
@@ -275,7 +275,7 @@ lemma sum_inv_gamma_bound :
           have ht_pos : 0 < t := by linarith
           rw [div_le_iff₀ (pow_pos ht_pos 2)]
           calc zeroCountGtTwo T t
-              ≤ ∑ ρ ∈ posZeros t, (zetaZeroMult ρ : ℝ) := zeroCountGtTwo_le_sum ht2 htT
+              ≤ ∑ ρ ∈ posZeros t, (zetaZeroMult ρ : ℝ) := zeroCountGtTwo_le_sum htT
             _ ≤ A * t * Real.log t := hcount t ht2
             _ = A * (Real.log t / t) * t ^ 2 := by field_simp [ne_of_gt ht_pos]
       _ = A * (((Real.log T) ^ 2 - (Real.log 2) ^ 2) / 2) := by
@@ -363,7 +363,7 @@ noncomputable def posZerosGt (S T : ℝ) : Finset ℂ :=
 noncomputable def zeroCountGt (S T t : ℝ) : ℝ :=
   ∑ ρ ∈ posZerosGt S T, if ρ.im ≤ t then (zetaZeroMult ρ : ℝ) else 0
 
-private lemma zeroCountGt_le_sum {S T t : ℝ} (_hSt : S ≤ t) (htT : t ≤ T) :
+private lemma zeroCountGt_le_sum {S T t : ℝ} (htT : t ≤ T) :
     zeroCountGt S T t ≤ ∑ ρ ∈ posZeros t, (zetaZeroMult ρ : ℝ) := by
   rw [zeroCountGt, ← Finset.sum_filter]
   refine Finset.sum_le_sum_of_subset_of_nonneg ?_ (fun _ _ _ => Nat.cast_nonneg _)
@@ -456,7 +456,7 @@ lemma sum_inv_gamma_sq_gt_bound :
   have hpos_bound : ∑ ρ ∈ posZerosGt S T, (zetaZeroMult ρ : ℝ) / ρ.im ^ 2 ≤ D₁ * Real.log S / S := by
     have hterm1 : zeroCountGt S T T / T ^ 2 ≤ (2 * A / Real.log 2) * Real.log S / S := by
       have hle_sum : zeroCountGt S T T ≤ ∑ ρ ∈ posZeros T, (zetaZeroMult ρ : ℝ) :=
-        zeroCountGt_le_sum hST le_rfl
+        zeroCountGt_le_sum le_rfl
       have hle_AT : zeroCountGt S T T ≤ A * T * Real.log T :=
         le_trans hle_sum (hcount T hT2)
       have hlogT_rpow : Real.log T ≤ 2 * Real.sqrt T := by
@@ -509,7 +509,7 @@ lemma sum_inv_gamma_sq_gt_bound :
         have ht2 : 2 ≤ t := le_trans hS htS
         have ht_pos : 0 < t := by linarith
         have hc : zeroCountGt S T t ≤ A * t * Real.log t :=
-          le_trans (zeroCountGt_le_sum htS htT) (hcount t ht2)
+          le_trans (zeroCountGt_le_sum htT) (hcount t ht2)
         calc zeroCountGt S T t * (2 * (t ^ 3)⁻¹)
             ≤ (A * t * Real.log t) * (2 * (t ^ 3)⁻¹) :=
               mul_le_mul_of_nonneg_right hc (by positivity)
@@ -760,8 +760,7 @@ private lemma perronIntegrand_res_nontrivial_zero {y : ℝ} (hy : 0 < y) {T : �
   exact ⟨_, ht⟩
 
 private lemma exists_good_height_extension {k : ℕ} {T : ℝ}
-    (hT : T ∈ Set.Icc (k : ℝ) (k + 1))
-    (_h_avoid : ∀ ρ ∈ zetaNontrivialZerosUpTo ((k : ℝ) + 2), |ρ.im| ≠ T) :
+    (hT : T ∈ Set.Icc (k : ℝ) (k + 1)) :
     ∃ T' : ℝ, T < T' ∧ T' ≤ (k : ℝ) + 2 ∧
       ∀ ρ ∈ zetaNontrivialZerosUpTo ((k : ℝ) + 2), |ρ.im| < T' → |ρ.im| ≤ T := by
   let S_above := (zetaNontrivialZerosUpTo ((k : ℝ) + 2)).filter (fun ρ => T < |ρ.im|)
@@ -792,7 +791,7 @@ private lemma rectIntegral_perronIntegrand {y : ℝ} (hy : 2 ≤ y) {k : ℕ} (h
   have hk_ge2 : (2 : ℝ) ≤ (k : ℝ) := by exact_mod_cast hk
   have hT_ge2 : 2 ≤ T := le_trans hk_ge2 hT.1
   have hT_pos : 0 < T := by linarith
-  obtain ⟨T', hT_lt, hT'_le, h_clear⟩ := exists_good_height_extension hT h_avoid
+  obtain ⟨T', hT_lt, hT'_le, h_clear⟩ := exists_good_height_extension hT
   let U : Set ℂ := Set.Ioo (-(1 / 2 : ℝ)) 3 ×ℂ Set.Ioo (-T') T'
   let P : Finset ℂ := insert (1 : ℂ) (insert (0 : ℂ) (zetaNontrivialZerosUpTo T))
   let res : ℂ → ℂ := fun p =>
@@ -1426,7 +1425,7 @@ private lemma psi1_explicit_left_bound {y T C₆ : ℝ} (hy : 2 ≤ y) (hT_ge2 :
     _ = (C₆ * (32 * Real.log 11 + 8 * Real.sqrt 11) / (2 * Real.pi)) * y := by ring
 
 /-- Unconditional smoothed Perron explicit formula for `ψ₁(y)` (`2 ≤ y`, `y^2 ≤ k ≤ T`). -/
-lemma psi1_explicit_formula_of_RH :
+theorem psi1_explicit_formula :
     ∃ C_err > 0, ∀ (k : ℕ), 2 ≤ k → ∃ T ∈ Set.Icc (k : ℝ) (k + 1),
       (∀ ρ ∈ zetaNontrivialZerosUpTo ((k : ℝ) + 2), |ρ.im| ≠ T) ∧
       ∀ y : ℝ, 2 ≤ y → y ^ 2 ≤ k →
@@ -1853,7 +1852,7 @@ private lemma psiBound_small_x {x : ℝ} (hx : 2 ≤ x) (hx_lt4 : x < 4) :
 /-- **Von Koch's Sufficiency Theorem (100% Unconditional)**:
     If the Riemann Hypothesis holds, then `|ψ(x) - x| ≤ M * √x * (log x)^2` for all `x ≥ 2`. -/
 theorem psiBound_of_riemannHypothesis (hRH : RiemannHypothesis) : PsiBound := by
-  obtain ⟨C_err, hC_err_pos, hexpl⟩ := psi1_explicit_formula_of_RH
+  obtain ⟨C_err, hC_err_pos, hexpl⟩ := psi1_explicit_formula
   obtain ⟨B_z, hB_z_pos, hzdiff⟩ := zero_sum_diff_bound_of_RH hRH
   let c₀ : ℂ := -deriv riemannZeta 0 / riemannZeta 0
   let M_big : ℝ := 1 / 2 + B_z + (‖c₀‖ + 4 * C_err) / (Real.log 4) ^ 2
