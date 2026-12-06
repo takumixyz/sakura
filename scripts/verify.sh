@@ -32,10 +32,23 @@ if [ -n "${LEAN_EXTRA_ARGS:-}" ]; then
   exit 2
 fi
 
+if [ -n "${ELAN_TOOLCHAIN:-}" ]; then
+  echo "Error: ELAN_TOOLCHAIN must be empty for verified runs (got: '${ELAN_TOOLCHAIN}')." >&2
+  exit 2
+fi
+
 echo "=== Von Koch RH Equivalence Formalization Verification ==="
 echo "Working directory: $(pwd)"
 echo "Toolchain: $(cat lean-toolchain)"
-lean --version
+EXPECTED_TOOLCHAIN="$(tr -d '[:space:]' < lean-toolchain)"
+EXPECTED_VERSION="${EXPECTED_TOOLCHAIN##*:}"
+EXPECTED_VERSION="${EXPECTED_VERSION#v}"
+ACTUAL_LEAN_VERSION="$(lean --version)"
+echo "$ACTUAL_LEAN_VERSION"
+if [ -z "$EXPECTED_VERSION" ] || [[ "$ACTUAL_LEAN_VERSION" != *"$EXPECTED_VERSION"* ]]; then
+  echo "Error: lean --version ('$ACTUAL_LEAN_VERSION') does not match lean-toolchain version '$EXPECTED_VERSION' (from '$EXPECTED_TOOLCHAIN')." >&2
+  exit 2
+fi
 
 if [ "$CLEAN_BUILD" -eq 1 ]; then
   echo ""
@@ -84,6 +97,13 @@ trap 'rm -f "$AXIOM_LOG"' EXIT
 
 lake env lean --stdin <<'EOF' > "$AXIOM_LOG"
 import VonKoch
+
+-- Kernel definitional-unfolding checks for core predicates and definitions
+example : @VonKoch.piReal = fun (x : ℝ) => (_root_.Nat.primeCounting ⌊x⌋₊ : ℝ) := rfl
+example : @VonKoch.Li = fun (x : ℝ) => ∫ t in (2 : ℝ)..x, (_root_.Real.log t)⁻¹ := rfl
+example : VonKoch.KochBound = (∃ C > 0, ∀ x : ℝ, 2 ≤ x → |VonKoch.piReal x - VonKoch.Li x| ≤ C * _root_.Real.sqrt x * _root_.Real.log x) := rfl
+example : VonKoch.ThetaBound = (∃ K > 0, ∀ x : ℝ, 2 ≤ x → |_root_.Chebyshev.theta x - x| ≤ K * _root_.Real.sqrt x * (_root_.Real.log x) ^ 2) := rfl
+example : VonKoch.PsiBound = (∃ M > 0, ∀ x : ℝ, 2 ≤ x → |_root_.Chebyshev.psi x - x| ≤ M * _root_.Real.sqrt x * (_root_.Real.log x) ^ 2) := rfl
 
 -- Kernel type ascriptions guaranteeing unshadowed _root_.RiemannHypothesis/_root_.riemannZeta and exact theorem types for all 10 audited theorems
 example : _root_.RiemannHypothesis ↔ VonKoch.KochBound := VonKoch.von_koch_equivalence
@@ -276,6 +296,14 @@ import pathlib
 import re
 import sys
 
+FORBIDDEN = (
+    "sorry|admit|axiom|sorryAx|unsafe|implemented_by|native_decide|partial|"
+    "csimp|ofReduceBool|trustCompiler|opaque|extern|set_option|nlinarith|"
+    "ring_nf|macro|macro_rules|elab|elab_rules|syntax|declare_syntax_cat|"
+    "initialize|builtin_initialize|run_cmd|run_elab|run_meta|by_elab|"
+    "notation|infix|infixl|infixr|prefix|postfix"
+)
+
 def strip_lean_comments_and_strings(src: str) -> str:
     out = []
     i = 0
@@ -336,6 +364,24 @@ def strip_lean_comments_and_strings(src: str) -> str:
             i += 2
             continue
 
+        # Guillemet-escaped identifiers «...» are atomic tokens outside comments/string bodies (including inside interp_brace)
+        if ch == "«":
+            j = i + 1
+            while j < n and src[j] != "»":
+                j += 1
+            if j < n and src[j] == "»":
+                inner = src[i + 1 : j]
+                if re.fullmatch(FORBIDDEN, inner.strip()):
+                    out.append(f"«{inner}»")
+                else:
+                    newlines = "\n" * inner.count("\n")
+                    out.append(f" «_» {newlines}")
+                i = j + 1
+            else:
+                out.append(ch)
+                i += 1
+            continue
+
         if str_stack and str_stack[-1][0] == "interp_brace":
             if ch == "{":
                 str_stack[-1][1] += 1
@@ -349,18 +395,6 @@ def strip_lean_comments_and_strings(src: str) -> str:
                 if str_stack[-1][1] == 0:
                     str_stack.pop()
                 continue
-
-        # Guillemet-escaped identifiers «...» are atomic tokens outside comments/string bodies (including inside interp_brace)
-        if ch == "«":
-            out.append(ch)
-            i += 1
-            while i < n:
-                c = src[i]
-                out.append(c)
-                i += 1
-                if c == "»":
-                    break
-            continue
 
         prev_char = src[i - 1] if i > 0 else ""
         is_ident_start = not is_ident_char(prev_char)
@@ -388,21 +422,48 @@ def strip_lean_comments_and_strings(src: str) -> str:
                     i = n
                 continue
 
-        # Interpolated string literal: s!"...", m!"...", f!"..."
-        if ch in ("s", "m", "f") and is_ident_start and i + 2 < n and nxt == "!" and src[i + 2] == '"':
-            str_stack.append(("interp_str", None))
-            out.append("   ")
-            i += 3
-            continue
+        # Interpolated string literal: s!"...", m!"...", f!"..." (allowing optional whitespace before '"')
+        if ch in ("s", "m", "f") and is_ident_start and nxt == "!":
+            j = i + 2
+            while j < n and src[j] in (" ", "\t", "\r", "\n"):
+                j += 1
+            if j < n and src[j] == '"':
+                str_stack.append(("interp_str", None))
+                for k in range(i, j + 1):
+                    out.append("\n" if src[k] == "\n" else " ")
+                i = j + 1
+                continue
 
-        if ch == "'" and is_ident_start and i + 3 < n and nxt == "\\" and src[i + 3] == "'":
-            out.append("    ")
-            i += 4
-            continue
-        if ch == "'" and is_ident_start and i + 2 < n and src[i + 2] == "'" and nxt not in ("\n", "\\"):
-            out.append("   ")
-            i += 3
-            continue
+        # Char literals: '\xHH', '\uHHHH', '\c', or 'c'
+        if ch == "'" and is_ident_start:
+            if (
+                i + 5 < n
+                and nxt == "\\"
+                and src[i + 2] == "x"
+                and all(c in "0123456789abcdefABCDEF" for c in src[i + 3 : i + 5])
+                and src[i + 5] == "'"
+            ):
+                out.append("      ")
+                i += 6
+                continue
+            if (
+                i + 7 < n
+                and nxt == "\\"
+                and src[i + 2] == "u"
+                and all(c in "0123456789abcdefABCDEF" for c in src[i + 3 : i + 7])
+                and src[i + 7] == "'"
+            ):
+                out.append("        ")
+                i += 8
+                continue
+            if i + 3 < n and nxt == "\\" and src[i + 3] == "'" and src[i + 2] != "\n":
+                out.append("    ")
+                i += 4
+                continue
+            if i + 2 < n and src[i + 2] == "'" and nxt not in ("\n", "\\"):
+                out.append("   ")
+                i += 3
+                continue
         if ch == '"':
             str_stack.append(("plain", None))
             out.append(" ")
@@ -412,14 +473,11 @@ def strip_lean_comments_and_strings(src: str) -> str:
         i += 1
     return "".join(out)
 
-FORBIDDEN = (
-    "sorry|admit|axiom|sorryAx|unsafe|implemented_by|native_decide|partial|"
-    "csimp|ofReduceBool|trustCompiler|opaque|extern|set_option|nlinarith|"
-    "ring_nf|macro|macro_rules|elab|elab_rules|syntax|declare_syntax_cat|"
-    "initialize|builtin_initialize"
-)
 pattern = re.compile(
-    rf"(?:«\s*(?:{FORBIDDEN})\s*»|(?<![A-Za-z0-9_'₀₁₂₃₄₅₆₇₈₉])({FORBIDDEN})(?![A-Za-z0-9_'₀₁₂₃₄₅₆₇₈₉]))"
+    rf"(?:«\s*(?:{FORBIDDEN})\s*»"
+    rf"|(?<![A-Za-z0-9_'₀₁₂₃₄₅₆₇₈₉])({FORBIDDEN})(?![A-Za-z0-9_'₀₁₂₃₄₅₆₇₈₉])"
+    rf"|#eval(?![A-Za-z0-9_'₀₁₂₃₄₅₆₇₈₉])"
+    rf"|@\[\s*init\b)"
 )
 
 files = sorted(pathlib.Path("VonKoch").rglob("*.lean")) + [pathlib.Path("VonKoch.lean")]

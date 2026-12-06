@@ -1,6 +1,6 @@
 # Helge von Koch's Equivalence Theorem in Lean 4 + Mathlib4
 
-An **unconditional** machine-checked formalization, **free of custom axioms**, in Lean 4 and Mathlib4 of **Helge von Koch's Equivalence Theorem (1901)**:
+An **unconditional** machine-checked formalization, **free of custom axioms**, in Lean 4 and Mathlib4 of **Helge von Koch's Equivalence Theorem** (combining von Koch's 1901 $\mathrm{RH} \implies O(\sqrt{x}\ln x)$ implication with the classical Mellin/Landau converse):
 
 $$\mathrm{RH} \iff \exists C > 0,\ \forall x \ge 2,\ |\pi(x) - \operatorname{Li}(x)| \le C \sqrt{x} \ln x.$$
 
@@ -35,9 +35,9 @@ Core predicates in `VonKoch/Defs.lean`:
 - **Package Version (`lakefile.toml`)**: `1.0.0` (LF line endings enforced via `.gitattributes`)
 - **Lean Toolchain**: `leanprover/lean4:v4.37.0-rc2` (`Lake version 5.0.0-src+97c12b4`)
 - **Mathlib4 Commit**: `0c9743b742bce5484695aad72d336732b36bdd54` (pinned explicitly in `lakefile.toml` and `lake-manifest.json`)
-- **Single-Core Clean Rebuild (`taskset -c 0 lake build VonKoch`, pinning CPU affinity to core 0 for single-core reproducibility)**: `Build completed successfully (7593 jobs)` in **51.03 s** wall-clock time (`45.41 s` user, `3.33 s` sys; `Intel Core i9-14900K`, 47 GiB RAM, Ubuntu 24.04 LTS on WSL2; `exit 0`)
+- **Single-Core Clean Rebuild (`taskset -c 0 lake build VonKoch`, pinning CPU affinity to core 0)**: `Build completed successfully (7593 jobs)` in **51.03 s** wall-clock time (`45.41 s` user, `3.33 s` sys; `Intel Core i9-14900K`, 47 GiB RAM, Ubuntu 24.04 LTS on WSL2; `exit 0`); these `7,593` Lake jobs include prebuilt Mathlib cache hits and Lake overlaps short dependency jobs even under `taskset -c 0` (while full `scripts/verify.sh` verification under `v4.37.0-rc2` on `i9-14900K` used `taskset -c 20-23`, and GitHub Actions CI passes on `ubuntu-latest` without CPU affinity flags)
 - **Strict Compiler Check (`lake env lean -DwarningAsError=true`)**: Passed on all 10 `.lean` files with **0 errors, 0 warnings** (`Zero warnings across all 10 files.`, `exit 0`)
-- **Axiom & Signature Audit (`[3/5]`: 10 kernel `example` ascriptions + duplicate-free `#check` & `#print axioms`)**: All **10** key exported theorems depend solely on the three standard Lean axioms `[propext, Classical.choice, Quot.sound]`:
+- **Axiom & Signature Audit (`[3/5]`: 5 kernel `rfl` unfolding checks + 10 kernel `example` ascriptions + duplicate-free `#check` & `#print axioms`)**: All **10** key exported theorems depend solely on the three standard Lean axioms `[propext, Classical.choice, Quot.sound]` (and `piReal`, `Li`, `KochBound`, `ThetaBound`, `PsiBound` unfold definitionally via `rfl`):
   - `VonKoch.von_koch_elementary_equiv`
   - `VonKoch.von_koch_necessity`
   - `VonKoch.von_koch_sufficiency`
@@ -48,7 +48,7 @@ Core predicates in `VonKoch/Defs.lean`:
   - `VonKoch.riemannZeta_ne_zero_of_real`
   - `VonKoch.logDeriv_zeta_bound_neg_quarter`
   - `VonKoch.psi1_explicit_formula`
-- **Heuristic Lexical Cheat-Scan (`[4/5]`)**: Complementing the kernel checks in `[2/5]`–`[3/5]`, the comment-, string- (including raw `r#"..."#` with `>= 1` `#` and interpolated `s!"..."`), char-literal-, and guillemet-safe (`«...»` atomic token) Python heuristic scanner in `scripts/verify.sh` (with primed-identifier guarding) reports **0 hits** for `sorry`, `admit`, `axiom`, `sorryAx`, `unsafe`, `implemented_by`, `native_decide`, `partial`, `csimp`, `ofReduceBool`, `trustCompiler`, `opaque`, `extern`, `set_option`, `nlinarith`, `ring_nf`, `macro`, `macro_rules`, `elab`, `elab_rules`, `syntax`, `declare_syntax_cat`, `initialize`, `builtin_initialize`, and guillemet-escaped identifiers across all 10 `.lean` files.
+- **Heuristic Lexical Cheat-Scan (`[4/5]`)**: Complementing the kernel checks in `[2/5]`–`[3/5]`, the comment-, string- (including raw `r#"..."#` with `>= 1` `#` and interpolated `s!"..."` / `m!"..."` / `f!"..."` with optional whitespace before `"`), char-literal- (including `\xHH` and `\uHHHH` escapes), and guillemet-safe (`«...»` preserving forbidden keywords verbatim while neutralizing benign multi-word identifiers) Python heuristic scanner in `scripts/verify.sh` (with primed-identifier guarding) reports **0 hits** for `sorry`, `admit`, `axiom`, `sorryAx`, `unsafe`, `implemented_by`, `native_decide`, `partial`, `csimp`, `ofReduceBool`, `trustCompiler`, `opaque`, `extern`, `set_option`, `nlinarith`, `ring_nf`, `macro`, `macro_rules`, `elab`, `elab_rules`, `syntax`, `declare_syntax_cat`, `initialize`, `builtin_initialize`, `run_cmd`, `run_elab`, `run_meta`, `by_elab`, `notation`, `infix`, `infixl`, `infixr`, `prefix`, `postfix`, `#eval`, `@[init ...]`, and guillemet-escaped forbidden keywords across all 10 `.lean` files.
 
 ## Module Architecture
 
@@ -63,8 +63,8 @@ Core predicates in `VonKoch/Defs.lean`:
 | `VonKoch/SmoothedPerron.lean` | 793 | 43,894 | 8.6 s | Smoothed Perron kernel `y^(s+1)/(s(s+1))` and contour representation for the integrated `ψ₁(x)` |
 | `VonKoch/ZeroCountAndLogDeriv.lean` | 2,229 | 133,382 | 18.0 s | Euler–Maclaurin real-axis non-vanishing, Jensen zero-count bound `N(T) = O(T log T)`, local Blaschke/Borel–Carathéodory `ζ'/ζ` bounds, and unconditional `Re(s) = -1/4` bound |
 | `VonKoch/Sufficiency.lean` | 1,910 | 120,096 | 13.0 s | Unconditional finite-height explicit formula (`psi1_explicit_formula`), Stieltjes zero-sum bound under `RH`, and `RH → KochBound` |
-| `VonKoch.lean` | 37 | 1,408 | 0.5 s | Public top-level re-exports (`von_koch_elementary_equiv`, `von_koch_necessity`, `von_koch_sufficiency`, `von_koch_equivalence`) |
-| **Total** | **7,961** | **461,315** | **51.03 s** | **10 modules, 246 decls (57 thm / 164 lem / 25 def), 0 warnings, standard axioms only** |
+| `VonKoch.lean` | 37 | 1,464 | 0.5 s | Public top-level re-exports (`von_koch_elementary_equiv`, `von_koch_necessity`, `von_koch_sufficiency`, `von_koch_equivalence`) |
+| **Total** | **7,961** | **461,371** | **51.03 s** | **10 modules, 246 decls (57 thm / 164 lem / 25 def), 0 warnings, standard axioms only** |
 
 ## Reproducible Verification
 
@@ -74,7 +74,7 @@ Fetch prebuilt Mathlib4 `.olean` caches and run the full clean verification suit
 lake exe cache get && bash scripts/verify.sh --clean
 ```
 
-Or run `bash scripts/verify.sh --skip-build` after `lake build VonKoch` (or `taskset -c 0 bash scripts/verify.sh --clean` to constrain CPU affinity for single-core reproducibility; `--clean --skip-build` and non-empty `LEAN_EXTRA_ARGS` are rejected). `scripts/verify.sh` deletes `VonKoch*` build artifacts when invoked with `--clean` (or verifies `.olean` mtime freshness against `.lean` sources and toolchain/manifest files under `--skip-build`), runs `lake build VonKoch`, verifies `lake env lean -DwarningAsError=true` on all 10 `.lean` files, checks kernel-type `example` ascriptions (using unshadowed `_root_.RiemannHypothesis` and `_root_.riemannZeta`), duplicate-free exact `#check` theorem signatures, and duplicate-free `#print axioms` across all 10 key exported theorems (`[3/5]`), runs a heuristic lexical scan (`[4/5]`, guillemet-safe `«...»`, raw `r#"..."#` with `>= 1` `#`, interpolated `s!"..."`, and `macro_rules`/`elab_rules`/`declare_syntax_cat`/`builtin_initialize`) complementing the kernel checks, and prints SHA-256 digests across all 10 source files and toolchain manifests for independent/baseline verification (`[5/5]`).
+Or run `bash scripts/verify.sh --skip-build` after `lake build VonKoch` (or `taskset -c 0 bash scripts/verify.sh --clean` to constrain CPU affinity for single-core reproducibility; `--clean --skip-build`, non-empty `LEAN_EXTRA_ARGS`, non-empty `ELAN_TOOLCHAIN`, and `lean --version` mismatches against `lean-toolchain` are rejected with exit code `2`). `scripts/verify.sh` deletes `VonKoch*` build artifacts when invoked with `--clean` (or verifies content-hash freshness via `lake build --no-build VonKoch` and `.olean` presence under `--skip-build`), runs `lake build VonKoch`, verifies `lake env lean -DwarningAsError=true` on all 10 `.lean` files, checks 5 kernel `rfl` definitional-unfolding checks (`piReal`, `Li`, `KochBound`, `ThetaBound`, `PsiBound`), 10 kernel-type `example` ascriptions (using unshadowed `_root_.RiemannHypothesis` and `_root_.riemannZeta`), duplicate-free exact `#check` theorem signatures, and duplicate-free `#print axioms` across all 10 key exported theorems (`[3/5]`), runs a heuristic lexical scan (`[4/5]`, guillemet-safe `«...»` preserving forbidden keywords verbatim, raw `r#"..."#` with `>= 1` `#`, interpolated `s!"..."` with optional whitespace before `"`, `\xHH`/`\uHHHH` char escapes, and `macro_rules`/`elab_rules`/`declare_syntax_cat`/`builtin_initialize`/`run_cmd`/`run_elab`/`run_meta`/`by_elab`/`notation`/`infix`/`infixl`/`infixr`/`prefix`/`postfix`/`#eval`/`@[init ...]`) complementing the kernel checks, and prints SHA-256 digests across all 10 source files and toolchain manifests for independent/baseline verification (`[5/5]`).
 
 ## Citation
 
