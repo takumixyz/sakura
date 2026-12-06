@@ -61,7 +61,7 @@ Core predicates in `VonKoch/Defs.lean`:
 | `VonKoch/EulerMaclaurinZeta.lean` | 875 | 45,999 | 11.0 s | Periodic Bernoulli kernel `P₂`, Euler–Maclaurin continuation of `(s - 1)ζ(s)`, and `Re(s) = 2` lower bounds |
 | `VonKoch/RectResidue.lean` | 641 | 34,861 | 11.0 s | Counterclockwise rectangular contour integration and finite-pole residue theorem (`rectIntegral`) |
 | `VonKoch/SmoothedPerron.lean` | 793 | 43,894 | 8.6 s | Smoothed Perron kernel `y^(s+1)/(s(s+1))` and contour representation for the integrated `ψ₁(x)` |
-| `VonKoch/ZeroCountAndLogDeriv.lean` | 2,229 | 133,382 | 18.0 s | Real-axis non-vanishing, Jensen zero-count bound `N(T) = O(T log T)`, local Blaschke/Borel–Carathéodory `ζ'/ζ` bounds, and unconditional `Re(s) = -1/4` bound |
+| `VonKoch/ZeroCountAndLogDeriv.lean` | 2,229 | 133,382 | 18.0 s | Euler–Maclaurin real-axis non-vanishing, Jensen zero-count bound `N(T) = O(T log T)`, local Blaschke/Borel–Carathéodory `ζ'/ζ` bounds, and unconditional `Re(s) = -1/4` bound |
 | `VonKoch/Sufficiency.lean` | 1,910 | 120,096 | 13.0 s | Unconditional finite-height explicit formula (`psi1_explicit_formula`), Stieltjes zero-sum bound under `RH`, and `RH → KochBound` |
 | `VonKoch.lean` | 37 | 1,408 | 0.5 s | Public top-level re-exports (`von_koch_elementary_equiv`, `von_koch_necessity`, `von_koch_sufficiency`, `von_koch_equivalence`) |
 | **Total** | **7,961** | **461,315** | **51.03 s** | **10 modules, 246 decls (57 thm / 164 lem / 25 def), 0 warnings, standard axioms only** |
@@ -74,7 +74,7 @@ Fetch prebuilt Mathlib4 `.olean` caches and run the full clean verification suit
 lake exe cache get && bash scripts/verify.sh --clean
 ```
 
-Or run `bash scripts/verify.sh --skip-build` after `lake build VonKoch` (set `LEAN_EXTRA_ARGS="-j1"` if running on single-core pinned VMs). `scripts/verify.sh` deletes `VonKoch*` build artifacts when invoked with `--clean`, runs `lake build VonKoch`, verifies `lake env lean -DwarningAsError=true` on all 10 `.lean` files, checks `#check` theorem signatures and `#print axioms` with Python assertions over all 10 core theorems, runs a comment-/string-/char-literal-aware Python cheat-scan, and prints SHA-256 digests across all 10 source files and toolchain manifests.
+Or run `bash scripts/verify.sh --skip-build` after `lake build VonKoch` (set `LEAN_EXTRA_ARGS="-j1"` if running on single-core pinned VMs). `scripts/verify.sh` deletes `VonKoch*` build artifacts when invoked with `--clean`, runs `lake build VonKoch`, verifies `lake env lean -DwarningAsError=true` on all 10 `.lean` files, checks kernel-type `_root_.RiemannHypothesis` ascriptions, exact `#check` theorem signatures, and `#print axioms` across all 10 core theorems, runs a comment-/string-/char-literal-aware Python cheat-scan with lookaround boundaries, and prints SHA-256 digests across all 10 source files and toolchain manifests.
 
 ## Citation
 

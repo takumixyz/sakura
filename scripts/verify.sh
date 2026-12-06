@@ -62,6 +62,13 @@ trap 'rm -f "$AXIOM_LOG"' EXIT
 lake env lean ${LEAN_EXTRA_ARGS:-} --stdin <<'EOF' > "$AXIOM_LOG"
 import VonKoch
 
+-- Kernel type ascriptions guaranteeing unshadowed _root_.RiemannHypothesis and exact theorem types
+example : _root_.RiemannHypothesis ↔ VonKoch.KochBound := VonKoch.von_koch_equivalence
+example : VonKoch.KochBound → _root_.RiemannHypothesis := VonKoch.von_koch_necessity
+example : _root_.RiemannHypothesis → VonKoch.KochBound := VonKoch.von_koch_sufficiency
+example : (VonKoch.KochBound ↔ VonKoch.ThetaBound) ∧ (VonKoch.ThetaBound ↔ VonKoch.PsiBound) :=
+  VonKoch.von_koch_elementary_equiv
+
 #check VonKoch.von_koch_elementary_equiv
 #check VonKoch.von_koch_necessity
 #check VonKoch.von_koch_sufficiency
@@ -135,21 +142,28 @@ if errors:
         print(f"AXIOM AUDIT FAILED: {err}", file=sys.stderr)
     sys.exit(1)
 
-# Assert #check type signatures for core top-level theorems so tautological rewrites cannot pass silently
+# Assert exact normalized #check type signatures across all 10 audited theorems
 expected_sigs = {
-    "VonKoch.von_koch_elementary_equiv": [
-        "VonKoch.KochBound ↔ VonKoch.ThetaBound",
-        "VonKoch.ThetaBound ↔ VonKoch.PsiBound",
-    ],
-    "VonKoch.von_koch_necessity": [
-        "VonKoch.KochBound → RiemannHypothesis",
-    ],
-    "VonKoch.von_koch_sufficiency": [
-        "RiemannHypothesis → VonKoch.KochBound",
-    ],
-    "VonKoch.von_koch_equivalence": [
-        "RiemannHypothesis ↔ VonKoch.KochBound",
-    ],
+    "VonKoch.von_koch_elementary_equiv":
+        "VonKoch.von_koch_elementary_equiv : (VonKoch.KochBound ↔ VonKoch.ThetaBound) ∧ (VonKoch.ThetaBound ↔ VonKoch.PsiBound)",
+    "VonKoch.von_koch_necessity":
+        "VonKoch.von_koch_necessity : VonKoch.KochBound → RiemannHypothesis",
+    "VonKoch.von_koch_sufficiency":
+        "VonKoch.von_koch_sufficiency : RiemannHypothesis → VonKoch.KochBound",
+    "VonKoch.von_koch_equivalence":
+        "VonKoch.von_koch_equivalence : RiemannHypothesis ↔ VonKoch.KochBound",
+    "VonKoch.zero_count_bound_unconditional":
+        "VonKoch.zero_count_bound_unconditional : ∃ A > 0, ∀ (T : ℝ), 2 ≤ T → ∑ ρ ∈ VonKoch.zetaNontrivialZerosUpTo T with 0 < ρ.im, ↑(VonKoch.zetaZeroMult ρ) ≤ A * T * Real.log T",
+    "VonKoch.psiBound_of_riemannHypothesis":
+        "VonKoch.psiBound_of_riemannHypothesis (hRH : RiemannHypothesis) : VonKoch.PsiBound",
+    "VonKoch.kochBound_of_riemannHypothesis":
+        "VonKoch.kochBound_of_riemannHypothesis (hRH : RiemannHypothesis) : VonKoch.KochBound",
+    "VonKoch.riemannZeta_ne_zero_of_real":
+        "VonKoch.riemannZeta_ne_zero_of_real {x : ℝ} (hnot_triv : ¬∃ n, ↑x = -2 * (↑n + 1)) : riemannZeta ↑x ≠ 0",
+    "VonKoch.logDeriv_zeta_bound_neg_quarter":
+        "VonKoch.logDeriv_zeta_bound_neg_quarter : ∃ C₆ > 0, ∀ (t : ℝ), riemannZeta (-↑(1 / 4) + Complex.I * ↑t) ≠ 0 ∧ ‖logDeriv riemannZeta (-↑(1 / 4) + Complex.I * ↑t)‖ ≤ C₆ * Real.log (|t| + 10)",
+    "VonKoch.psi1_explicit_formula":
+        "VonKoch.psi1_explicit_formula : ∃ C_err > 0, ∀ (k : ℕ), 2 ≤ k → ∃ T ∈ Set.Icc (↑k) (↑k + 1), (∀ ρ ∈ VonKoch.zetaNontrivialZerosUpTo (↑k + 2), |ρ.im| ≠ T) ∧ ∀ (y : ℝ), 2 ≤ y → y ^ 2 ≤ ↑k → ‖↑(VonKoch.psi1 y) - (↑y ^ 2 / 2 + -deriv riemannZeta 0 / riemannZeta 0 * ↑y - ∑ ρ ∈ VonKoch.zetaNontrivialZerosUpTo T, ↑(VonKoch.zetaZeroMult ρ) * ↑y ^ (ρ + 1) / (ρ * (ρ + 1)))‖ ≤ C_err * y",
 }
 
 check_blocks = {}
@@ -175,21 +189,20 @@ if cur_thm is not None:
     check_blocks[cur_thm] = " ".join(cur_lines)
 
 sig_errors = []
-for thm, req_subs in expected_sigs.items():
-    sig = re.sub(r"\s+", " ", check_blocks.get(thm, ""))
+for thm, exp_sig in expected_sigs.items():
+    sig = re.sub(r"\s+", " ", check_blocks.get(thm, "")).strip()
     if not sig:
         sig_errors.append(f"Missing '#check' signature output for {thm}")
         continue
-    for sub in req_subs:
-        if sub not in sig:
-            sig_errors.append(f"{thm} signature mismatch: expected '{sub}', got '{sig}'")
+    if sig != exp_sig:
+        sig_errors.append(f"{thm} signature mismatch:\n  expected: {exp_sig}\n  got:      {sig}")
 
 if sig_errors:
     for err in sig_errors:
         print(f"SIGNATURE AUDIT FAILED: {err}", file=sys.stderr)
     sys.exit(1)
 
-print("AXIOM & SIGNATURE AUDIT PASSED: all 10 theorems depend only on standard Lean axioms {propext, Classical.choice, Quot.sound} and core signatures verified.")
+print("AXIOM & SIGNATURE AUDIT PASSED: all 10 theorems depend only on standard Lean axioms {propext, Classical.choice, Quot.sound} and exact signatures verified.")
 PY
 
 echo ""
@@ -263,7 +276,7 @@ def strip_lean_comments_and_strings(src: str) -> str:
     return "".join(out)
 
 pattern = re.compile(
-    r"(?:«\s*(?:sorry|admit|axiom|sorryAx|unsafe|implemented_by|native_decide|partial|csimp|ofReduceBool|trustCompiler|opaque|extern|set_option|nlinarith|ring_nf)\s*»|\b(sorry|admit|axiom|sorryAx|unsafe|implemented_by|native_decide|partial|csimp|ofReduceBool|trustCompiler|opaque|extern|set_option|nlinarith|ring_nf)\b)"
+    r"(?:«\s*(?:sorry|admit|axiom|sorryAx|unsafe|implemented_by|native_decide|partial|csimp|ofReduceBool|trustCompiler|opaque|extern|set_option|nlinarith|ring_nf)\s*»|(?<![A-Za-z0-9_'₀₁₂₃₄₅₆₇₈₉])(sorry|admit|axiom|sorryAx|unsafe|implemented_by|native_decide|partial|csimp|ofReduceBool|trustCompiler|opaque|extern|set_option|nlinarith|ring_nf)(?![A-Za-z0-9_'₀₁₂₃₄₅₆₇₈₉]))"
 )
 
 files = sorted(pathlib.Path("VonKoch").rglob("*.lean")) + [pathlib.Path("VonKoch.lean")]
