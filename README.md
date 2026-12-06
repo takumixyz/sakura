@@ -48,7 +48,7 @@ Core predicates in `VonKoch/Defs.lean`:
   - `VonKoch.riemannZeta_ne_zero_of_real`
   - `VonKoch.logDeriv_zeta_bound_neg_quarter`
   - `VonKoch.psi1_explicit_formula`
-- **Cheat-Scan**: Comment-, string-, and char-literal-aware Python scanner in `scripts/verify.sh` reports **0 hits** for `sorry`, `admit`, `axiom`, `sorryAx`, `unsafe`, `implemented_by`, `native_decide`, `partial`, `csimp`, `ofReduceBool`, and `trustCompiler` across all 10 `.lean` files (plus **0 occurrences** of `nlinarith` or `ring_nf`).
+- **Cheat-Scan**: Comment-, string-, and char-literal-aware Python scanner in `scripts/verify.sh` (with primed-identifier guarding) reports **0 hits** for `sorry`, `admit`, `axiom`, `sorryAx`, `unsafe`, `implemented_by`, `native_decide`, `partial`, `csimp`, `ofReduceBool`, `trustCompiler`, `opaque`, `extern`, `set_option`, `nlinarith`, `ring_nf`, and guillemet-escaped identifiers across all 10 `.lean` files.
 
 ## Module Architecture
 
@@ -74,7 +74,7 @@ Fetch prebuilt Mathlib4 `.olean` caches and run the full clean verification suit
 lake exe cache get && bash scripts/verify.sh --clean
 ```
 
-Or run `bash scripts/verify.sh --skip-build` after `lake build VonKoch`. `scripts/verify.sh` deletes `VonKoch*` build artifacts when invoked with `--clean`, runs `lake build VonKoch`, verifies `lake env lean -DwarningAsError=true` on all 10 `.lean` files, checks `#check` and `#print axioms` with a Python assertion over all 10 core theorems, runs a comment-/string-/char-literal-aware Python cheat-scan, and prints SHA-256 digests across all 10 source files and toolchain manifests.
+Or run `bash scripts/verify.sh --skip-build` after `lake build VonKoch` (set `LEAN_EXTRA_ARGS="-j1"` if running on single-core pinned VMs). `scripts/verify.sh` deletes `VonKoch*` build artifacts when invoked with `--clean`, runs `lake build VonKoch`, verifies `lake env lean -DwarningAsError=true` on all 10 `.lean` files, checks `#check` theorem signatures and `#print axioms` with Python assertions over all 10 core theorems, runs a comment-/string-/char-literal-aware Python cheat-scan, and prints SHA-256 digests across all 10 source files and toolchain manifests.
 
 ## Citation
 

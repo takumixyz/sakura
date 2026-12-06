@@ -50,7 +50,7 @@ done < <(find VonKoch -name '*.lean' | LC_ALL=C sort)
 LEAN_FILES+=("VonKoch.lean")
 
 for f in "${LEAN_FILES[@]}"; do
-  lake env lean -DwarningAsError=true "$f"
+  lake env lean ${LEAN_EXTRA_ARGS:-} -DwarningAsError=true "$f"
 done
 echo "Zero warnings across all ${#LEAN_FILES[@]} files."
 
@@ -59,7 +59,7 @@ echo "[3/5] Auditing axioms for all public theorems..."
 AXIOM_LOG="$(mktemp)"
 trap 'rm -f "$AXIOM_LOG"' EXIT
 
-lake env lean --stdin <<'EOF' > "$AXIOM_LOG"
+lake env lean ${LEAN_EXTRA_ARGS:-} --stdin <<'EOF' > "$AXIOM_LOG"
 import VonKoch
 
 #check VonKoch.von_koch_elementary_equiv
@@ -135,7 +135,61 @@ if errors:
         print(f"AXIOM AUDIT FAILED: {err}", file=sys.stderr)
     sys.exit(1)
 
-print("AXIOM AUDIT PASSED: all 10 theorems depend only on standard Lean axioms {propext, Classical.choice, Quot.sound}.")
+# Assert #check type signatures for core top-level theorems so tautological rewrites cannot pass silently
+expected_sigs = {
+    "VonKoch.von_koch_elementary_equiv": [
+        "VonKoch.KochBound ↔ VonKoch.ThetaBound",
+        "VonKoch.ThetaBound ↔ VonKoch.PsiBound",
+    ],
+    "VonKoch.von_koch_necessity": [
+        "VonKoch.KochBound → RiemannHypothesis",
+    ],
+    "VonKoch.von_koch_sufficiency": [
+        "RiemannHypothesis → VonKoch.KochBound",
+    ],
+    "VonKoch.von_koch_equivalence": [
+        "RiemannHypothesis ↔ VonKoch.KochBound",
+    ],
+}
+
+check_blocks = {}
+cur_thm = None
+cur_lines = []
+for raw_line in text.splitlines():
+    stripped = raw_line.strip()
+    if stripped.startswith("'") and ("depends on axioms:" in stripped or "does not depend on any axioms" in stripped):
+        if cur_thm is not None:
+            check_blocks[cur_thm] = " ".join(cur_lines)
+            cur_thm = None
+            cur_lines = []
+        continue
+    m_head = re.match(r"^(VonKoch\.[A-Za-z0-9_']+)\b(.*)$", stripped)
+    if m_head and m_head.group(1) in expected:
+        if cur_thm is not None:
+            check_blocks[cur_thm] = " ".join(cur_lines)
+        cur_thm = m_head.group(1)
+        cur_lines = [stripped]
+    elif cur_thm is not None and stripped:
+        cur_lines.append(stripped)
+if cur_thm is not None:
+    check_blocks[cur_thm] = " ".join(cur_lines)
+
+sig_errors = []
+for thm, req_subs in expected_sigs.items():
+    sig = re.sub(r"\s+", " ", check_blocks.get(thm, ""))
+    if not sig:
+        sig_errors.append(f"Missing '#check' signature output for {thm}")
+        continue
+    for sub in req_subs:
+        if sub not in sig:
+            sig_errors.append(f"{thm} signature mismatch: expected '{sub}', got '{sig}'")
+
+if sig_errors:
+    for err in sig_errors:
+        print(f"SIGNATURE AUDIT FAILED: {err}", file=sys.stderr)
+    sys.exit(1)
+
+print("AXIOM & SIGNATURE AUDIT PASSED: all 10 theorems depend only on standard Lean axioms {propext, Classical.choice, Quot.sound} and core signatures verified.")
 PY
 
 echo ""
@@ -189,11 +243,13 @@ def strip_lean_comments_and_strings(src: str) -> str:
             out.append("  ")
             i += 2
             continue
-        if ch == "'" and i + 3 < n and nxt == "\\" and src[i + 3] == "'":
+        prev_char = src[i - 1] if i > 0 else ""
+        is_char_start = not (prev_char.isalnum() or prev_char in "_'₀₁₂₃₄₅₆₇₈₉")
+        if ch == "'" and is_char_start and i + 3 < n and nxt == "\\" and src[i + 3] == "'":
             out.append("    ")
             i += 4
             continue
-        if ch == "'" and i + 2 < n and src[i + 2] == "'" and nxt not in ("\n", "\\"):
+        if ch == "'" and is_char_start and i + 2 < n and src[i + 2] == "'" and nxt not in ("\n", "\\"):
             out.append("   ")
             i += 3
             continue
@@ -207,7 +263,7 @@ def strip_lean_comments_and_strings(src: str) -> str:
     return "".join(out)
 
 pattern = re.compile(
-    r"\b(sorry|admit|axiom|sorryAx|unsafe|implemented_by|native_decide|partial|csimp|ofReduceBool|trustCompiler)\b"
+    r"(?:«\s*(?:sorry|admit|axiom|sorryAx|unsafe|implemented_by|native_decide|partial|csimp|ofReduceBool|trustCompiler|opaque|extern|set_option|nlinarith|ring_nf)\s*»|\b(sorry|admit|axiom|sorryAx|unsafe|implemented_by|native_decide|partial|csimp|ofReduceBool|trustCompiler|opaque|extern|set_option|nlinarith|ring_nf)\b)"
 )
 
 files = sorted(pathlib.Path("VonKoch").rglob("*.lean")) + [pathlib.Path("VonKoch.lean")]
@@ -217,7 +273,8 @@ for p in files:
     stripped = strip_lean_comments_and_strings(raw)
     for lineno, line in enumerate(stripped.splitlines(), 1):
         for m in pattern.finditer(line):
-            hits.append(f"{p}:{lineno}: forbidden token '{m.group(1)}'")
+            tok = m.group(1) or m.group(0)
+            hits.append(f"{p}:{lineno}: forbidden token '{tok}'")
 
 if hits:
     for h in hits:
