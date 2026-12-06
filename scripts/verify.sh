@@ -55,59 +55,19 @@ if [ "$SKIP_BUILD" -eq 0 ]; then
   lake build VonKoch
 else
   echo ""
-  echo "[1/5] Skipping lake build (--skip-build); verifying .olean artifact freshness..."
-  python3 - "${LEAN_FILES[@]}" <<'PY'
-import os
-import pathlib
-import sys
-
-lean_files = sys.argv[1:]
-manifest_files = ["lean-toolchain", "lakefile.toml", "lake-manifest.json"]
-for mf in manifest_files:
-    if not os.path.isfile(mf):
-        print(f"STALE BUILD ARTIFACT: required manifest missing: {mf}", file=sys.stderr)
-        sys.exit(1)
-
-manifest_mtime = max(os.stat(mf).st_mtime for mf in manifest_files)
-
-def lean_to_olean(lean_path: str) -> str:
-    rel = pathlib.PurePosixPath(lean_path).with_suffix(".olean")
-    return os.path.join(".lake", "build", "lib", "lean", *rel.parts)
-
-root_olean = os.path.join(".lake", "build", "lib", "lean", "VonKoch.olean")
-if not os.path.isfile(root_olean):
-    print(f"STALE BUILD ARTIFACT: missing {root_olean}; run without --skip-build.", file=sys.stderr)
-    sys.exit(1)
-
-all_lean_mtime = max(os.stat(f).st_mtime for f in lean_files) if lean_files else 0.0
-root_mtime = os.stat(root_olean).st_mtime
-req_root_mtime = max(manifest_mtime, all_lean_mtime)
-if root_mtime < req_root_mtime:
-    print(
-        f"STALE BUILD ARTIFACT: {root_olean} (mtime={root_mtime:.3f}) is older than sources/manifests (mtime={req_root_mtime:.3f}); run without --skip-build.",
-        file=sys.stderr,
-    )
-    sys.exit(1)
-
-for f in lean_files:
-    if not os.path.isfile(f):
-        print(f"STALE BUILD ARTIFACT: missing Lean source {f}", file=sys.stderr)
-        sys.exit(1)
-    olean = lean_to_olean(f)
-    if not os.path.isfile(olean):
-        print(f"STALE BUILD ARTIFACT: missing {olean} for {f}; run without --skip-build.", file=sys.stderr)
-        sys.exit(1)
-    olean_mtime = os.stat(olean).st_mtime
-    req_mtime = max(os.stat(f).st_mtime, manifest_mtime)
-    if olean_mtime < req_mtime:
-        print(
-            f"STALE BUILD ARTIFACT: {olean} (mtime={olean_mtime:.3f}) is older than {f} or manifests (mtime={req_mtime:.3f}); run without --skip-build.",
-            file=sys.stderr,
-        )
-        sys.exit(1)
-
-print(f"All {len(lean_files)} .olean build artifacts are present and up to date.")
-PY
+  echo "[1/5] Skipping lake build (--skip-build); verifying content-hash artifact freshness via lake build --no-build..."
+  if ! lake build --no-build VonKoch; then
+    echo "STALE BUILD ARTIFACT: lake build --no-build VonKoch reported out-of-date or missing targets; run without --skip-build." >&2
+    exit 1
+  fi
+  for f in "${LEAN_FILES[@]}"; do
+    olean=".lake/build/lib/lean/${f%.lean}.olean"
+    if [ ! -f "$olean" ]; then
+      echo "STALE BUILD ARTIFACT: missing $olean for $f; run without --skip-build." >&2
+      exit 1
+    fi
+  done
+  echo "All ${#LEAN_FILES[@]} .olean build artifacts are present and content-hash up to date."
 fi
 
 echo ""

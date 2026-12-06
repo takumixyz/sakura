@@ -20,4 +20,4 @@ jobs:
           build-args: VonKoch
 
       - name: Run full verification and axiom audit
-        run: bash scripts/verify.sh --skip-build
+        run: bash scripts/verify.sh
