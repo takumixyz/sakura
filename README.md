@@ -48,7 +48,7 @@ Core predicates in `VonKoch/Defs.lean`:
   - `VonKoch.riemannZeta_ne_zero_of_real`
   - `VonKoch.logDeriv_zeta_bound_neg_quarter`
   - `VonKoch.psi1_explicit_formula`
-- **Cheat-Scan**: Comment-, string-, and char-literal-aware Python scanner in `scripts/verify.sh` (with primed-identifier guarding) reports **0 hits** for `sorry`, `admit`, `axiom`, `sorryAx`, `unsafe`, `implemented_by`, `native_decide`, `partial`, `csimp`, `ofReduceBool`, `trustCompiler`, `opaque`, `extern`, `set_option`, `nlinarith`, `ring_nf`, and guillemet-escaped identifiers across all 10 `.lean` files.
+- **Cheat-Scan**: Comment-, string- (including raw `r#"..."#` and interpolated `s!"..."`), and char-literal-aware Python scanner in `scripts/verify.sh` (with primed-identifier guarding) reports **0 hits** for `sorry`, `admit`, `axiom`, `sorryAx`, `unsafe`, `implemented_by`, `native_decide`, `partial`, `csimp`, `ofReduceBool`, `trustCompiler`, `opaque`, `extern`, `set_option`, `nlinarith`, `ring_nf`, `macro`, `elab`, `syntax`, `initialize`, and guillemet-escaped identifiers across all 10 `.lean` files.
 
 ## Module Architecture
 

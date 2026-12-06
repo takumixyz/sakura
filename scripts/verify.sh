@@ -217,7 +217,15 @@ def strip_lean_comments_and_strings(src: str) -> str:
     i = 0
     n = len(src)
     block_depth = 0
-    in_string = False
+    # Stack entries:
+    #   ("plain", None) for normal "..."
+    #   ("interp_str", None) for interpolated "..." / ...}... inside s!"...", m!"...", f!"..."
+    #   ("interp_brace", depth) for {...} expression inside an interpolated string
+    str_stack = []
+
+    def is_ident_char(c: str) -> bool:
+        return bool(c) and (c.isalnum() or c in "_'₀₁₂₃₄₅₆₇₈₉")
+
     while i < n:
         ch = src[i]
         nxt = src[i + 1] if i + 1 < n else ""
@@ -234,18 +242,25 @@ def strip_lean_comments_and_strings(src: str) -> str:
                 out.append("\n" if ch == "\n" else " ")
                 i += 1
             continue
-        if in_string:
+
+        if str_stack and str_stack[-1][0] in ("plain", "interp_str"):
+            mode = str_stack[-1][0]
             if ch == "\\" and i + 1 < n:
                 out.append("  ")
                 i += 2
+            elif mode == "interp_str" and ch == "{":
+                str_stack.append(["interp_brace", 1])
+                out.append(" ")
+                i += 1
             elif ch == '"':
-                in_string = False
+                str_stack.pop()
                 out.append(" ")
                 i += 1
             else:
                 out.append("\n" if ch == "\n" else " ")
                 i += 1
             continue
+
         if ch == "-" and nxt == "-":
             while i < n and src[i] != "\n":
                 out.append(" ")
@@ -256,18 +271,64 @@ def strip_lean_comments_and_strings(src: str) -> str:
             out.append("  ")
             i += 2
             continue
+
+        if str_stack and str_stack[-1][0] == "interp_brace":
+            if ch == "{":
+                str_stack[-1][1] += 1
+                out.append(ch)
+                i += 1
+                continue
+            if ch == "}":
+                str_stack[-1][1] -= 1
+                out.append(" ")
+                i += 1
+                if str_stack[-1][1] == 0:
+                    str_stack.pop()
+                continue
+
         prev_char = src[i - 1] if i > 0 else ""
-        is_char_start = not (prev_char.isalnum() or prev_char in "_'₀₁₂₃₄₅₆₇₈₉")
-        if ch == "'" and is_char_start and i + 3 < n and nxt == "\\" and src[i + 3] == "'":
+        is_ident_start = not is_ident_char(prev_char)
+
+        # Raw string literal: r#"..."# (with 0 or more #)
+        if ch == "r" and is_ident_start:
+            j = i + 1
+            while j < n and src[j] == "#":
+                j += 1
+            if j < n and src[j] == '"':
+                hashes = "#" * (j - (i + 1))
+                end_delim = '"' + hashes
+                k = j + 1
+                out.append(" " * (k - i))
+                found = False
+                while k < n:
+                    if src.startswith(end_delim, k):
+                        out.append(" " * len(end_delim))
+                        i = k + len(end_delim)
+                        found = True
+                        break
+                    out.append("\n" if src[k] == "\n" else " ")
+                    k += 1
+                if not found:
+                    i = n
+                continue
+
+        # Interpolated string literal: s!"...", m!"...", f!"..."
+        if ch in ("s", "m", "f") and is_ident_start and i + 2 < n and nxt == "!" and src[i + 2] == '"':
+            str_stack.append(("interp_str", None))
+            out.append("   ")
+            i += 3
+            continue
+
+        if ch == "'" and is_ident_start and i + 3 < n and nxt == "\\" and src[i + 3] == "'":
             out.append("    ")
             i += 4
             continue
-        if ch == "'" and is_char_start and i + 2 < n and src[i + 2] == "'" and nxt not in ("\n", "\\"):
+        if ch == "'" and is_ident_start and i + 2 < n and src[i + 2] == "'" and nxt not in ("\n", "\\"):
             out.append("   ")
             i += 3
             continue
         if ch == '"':
-            in_string = True
+            str_stack.append(("plain", None))
             out.append(" ")
             i += 1
             continue
@@ -275,8 +336,13 @@ def strip_lean_comments_and_strings(src: str) -> str:
         i += 1
     return "".join(out)
 
+FORBIDDEN = (
+    "sorry|admit|axiom|sorryAx|unsafe|implemented_by|native_decide|partial|"
+    "csimp|ofReduceBool|trustCompiler|opaque|extern|set_option|nlinarith|"
+    "ring_nf|macro|elab|syntax|initialize"
+)
 pattern = re.compile(
-    r"(?:«\s*(?:sorry|admit|axiom|sorryAx|unsafe|implemented_by|native_decide|partial|csimp|ofReduceBool|trustCompiler|opaque|extern|set_option|nlinarith|ring_nf)\s*»|(?<![A-Za-z0-9_'₀₁₂₃₄₅₆₇₈₉])(sorry|admit|axiom|sorryAx|unsafe|implemented_by|native_decide|partial|csimp|ofReduceBool|trustCompiler|opaque|extern|set_option|nlinarith|ring_nf)(?![A-Za-z0-9_'₀₁₂₃₄₅₆₇₈₉]))"
+    rf"(?:«\s*(?:{FORBIDDEN})\s*»|(?<![A-Za-z0-9_'₀₁₂₃₄₅₆₇₈₉])({FORBIDDEN})(?![A-Za-z0-9_'₀₁₂₃₄₅₆₇₈₉]))"
 )
 
 files = sorted(pathlib.Path("VonKoch").rglob("*.lean")) + [pathlib.Path("VonKoch.lean")]
