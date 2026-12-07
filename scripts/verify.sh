@@ -27,6 +27,11 @@ if [ "$CLEAN_BUILD" -eq 1 ] && [ "$SKIP_BUILD" -eq 1 ]; then
   exit 2
 fi
 
+if [ -n "${LAKE_EXTRA_ARGS:-}" ]; then
+  echo "Error: LAKE_EXTRA_ARGS must be empty for verified runs (got: '${LAKE_EXTRA_ARGS}')." >&2
+  exit 2
+fi
+
 if [ -n "${LEAN_EXTRA_ARGS:-}" ]; then
   echo "Error: LEAN_EXTRA_ARGS must be empty for verified runs (got: '${LEAN_EXTRA_ARGS}')." >&2
   exit 2
@@ -43,12 +48,20 @@ echo "Toolchain: $(cat lean-toolchain)"
 EXPECTED_TOOLCHAIN="$(tr -d '[:space:]' < lean-toolchain)"
 EXPECTED_VERSION="${EXPECTED_TOOLCHAIN##*:}"
 EXPECTED_VERSION="${EXPECTED_VERSION#v}"
-ACTUAL_LEAN_VERSION="$(lean --version)"
+ACTUAL_LEAN_VERSION="$(lake env lean --version)"
 echo "$ACTUAL_LEAN_VERSION"
-if [ -z "$EXPECTED_VERSION" ] || [[ "$ACTUAL_LEAN_VERSION" != *"$EXPECTED_VERSION"* ]]; then
-  echo "Error: lean --version ('$ACTUAL_LEAN_VERSION') does not match lean-toolchain version '$EXPECTED_VERSION' (from '$EXPECTED_TOOLCHAIN')." >&2
+if [ -z "$EXPECTED_VERSION" ]; then
+  echo "Error: failed to parse expected version from lean-toolchain ('$EXPECTED_TOOLCHAIN')." >&2
   exit 2
 fi
+case " $ACTUAL_LEAN_VERSION " in
+  *"(version ${EXPECTED_VERSION}"[!0-9A-Za-z.+_-]*)
+    ;;
+  *)
+    echo "Error: lake env lean --version ('$ACTUAL_LEAN_VERSION') does not match lean-toolchain version '$EXPECTED_VERSION' (from '$EXPECTED_TOOLCHAIN')." >&2
+    exit 2
+    ;;
+esac
 
 if [ "$CLEAN_BUILD" -eq 1 ]; then
   echo ""
@@ -197,15 +210,21 @@ def record_axioms(thm: str, axioms: list) -> None:
     found[thm] = axioms
 
 for line in text.splitlines():
-    m_dep = re.match(r"^'([^']+)'\s+depends on axioms:\s*\[([^\]]*)\]\s*$", line.strip())
+    stripped = line.strip()
+    if not stripped:
+        continue
+    m_dep = re.match(r"^'([^']+)'\s+depends on axioms:\s*\[([^\]]*)\]\s*$", stripped)
     if m_dep:
         thm = m_dep.group(1)
         axioms = [x.strip() for x in m_dep.group(2).split(",") if x.strip()]
         record_axioms(thm, axioms)
         continue
-    m_none = re.match(r"^'([^']+)'\s+does not depend on any axioms\s*$", line.strip())
+    m_none = re.match(r"^'([^']+)'\s+does not depend on any axioms\s*$", stripped)
     if m_none:
         record_axioms(m_none.group(1), [])
+        continue
+    if "depends on axioms:" in stripped or "does not depend on any axioms" in stripped:
+        errors.append(f"Unrecognized '#print axioms' output line: {stripped}")
 
 for thm in expected:
     if thm not in found:
@@ -261,16 +280,33 @@ def flush_check_block() -> None:
 
 for raw_line in text.splitlines():
     stripped = raw_line.strip()
+    if not stripped:
+        continue
     if stripped.startswith("'") and ("depends on axioms:" in stripped or "does not depend on any axioms" in stripped):
+        m_ax_thm = re.match(r"^'([^']+)'", stripped)
+        if not m_ax_thm or m_ax_thm.group(1) not in expected_set:
+            sig_errors.append(f"Unexpected axiom line in #check audit: {stripped}")
         flush_check_block()
         continue
-    m_head = re.match(r"^(VonKoch\.[A-Za-z0-9_']+)\b(.*)$", stripped)
-    if m_head and m_head.group(1) in expected_set:
-        flush_check_block()
-        cur_thm = m_head.group(1)
-        cur_lines = [stripped]
-    elif cur_thm is not None and stripped:
-        cur_lines.append(stripped)
+    if not raw_line[:1].isspace():
+        m_head = re.match(r"^@?(VonKoch\.[A-Za-z0-9_']+)\b(.*)$", stripped)
+        if m_head:
+            thm = m_head.group(1)
+            flush_check_block()
+            if thm in expected_set:
+                cur_thm = thm
+                cur_lines = [stripped]
+            else:
+                sig_errors.append(f"Unexpected '#check' header for {thm}: {stripped}")
+        elif cur_thm is not None:
+            cur_lines.append(stripped)
+        else:
+            sig_errors.append(f"Unexpected untracked line in #check audit: {stripped}")
+    else:
+        if cur_thm is not None:
+            cur_lines.append(stripped)
+        else:
+            sig_errors.append(f"Unexpected untracked continuation line in #check audit: {stripped}")
 flush_check_block()
 
 for thm, exp_sig in expected_sigs.items():
@@ -338,7 +374,7 @@ def strip_lean_comments_and_strings(src: str) -> str:
         if str_stack and str_stack[-1][0] in ("plain", "interp_str"):
             mode = str_stack[-1][0]
             if ch == "\\" and i + 1 < n:
-                out.append("  ")
+                out.append(" \n" if src[i + 1] == "\n" else "  ")
                 i += 2
             elif mode == "interp_str" and ch == "{":
                 str_stack.append(["interp_brace", 1])
@@ -397,14 +433,14 @@ def strip_lean_comments_and_strings(src: str) -> str:
                 continue
 
         prev_char = src[i - 1] if i > 0 else ""
-        is_ident_start = not is_ident_char(prev_char)
+        is_ident_start = not is_ident_char(prev_char) and prev_char != "."
 
-        # Raw string literal: r#"..."# (Lean 4 requires >= 1 '#')
+        # Raw string literal: r"..." or r#"..."# (0 or more '#')
         if ch == "r" and is_ident_start:
             j = i + 1
             while j < n and src[j] == "#":
                 j += 1
-            if j > i + 1 and j < n and src[j] == '"':
+            if j >= i + 1 and j < n and src[j] == '"':
                 hashes = "#" * (j - (i + 1))
                 end_delim = '"' + hashes
                 k = j + 1
@@ -422,11 +458,31 @@ def strip_lean_comments_and_strings(src: str) -> str:
                     i = n
                 continue
 
-        # Interpolated string literal: s!"...", m!"...", f!"..." (allowing optional whitespace before '"')
+        # Interpolated string literal: s!"...", m!"...", f!"..."
+        # Skip optional whitespace and Lean comments (--...\n, nested /-...-/) between ! and '"'
         if ch in ("s", "m", "f") and is_ident_start and nxt == "!":
             j = i + 2
-            while j < n and src[j] in (" ", "\t", "\r", "\n"):
-                j += 1
+            while j < n:
+                if src[j] in (" ", "\t", "\r", "\n"):
+                    j += 1
+                elif src[j : j + 2] == "--":
+                    j += 2
+                    while j < n and src[j] != "\n":
+                        j += 1
+                elif src[j : j + 2] == "/-":
+                    depth = 1
+                    j += 2
+                    while j < n and depth > 0:
+                        if src[j : j + 2] == "/-":
+                            depth += 1
+                            j += 2
+                        elif src[j : j + 2] == "-/":
+                            depth -= 1
+                            j += 2
+                        else:
+                            j += 1
+                else:
+                    break
             if j < n and src[j] == '"':
                 str_stack.append(("interp_str", None))
                 for k in range(i, j + 1):
@@ -475,9 +531,9 @@ def strip_lean_comments_and_strings(src: str) -> str:
 
 pattern = re.compile(
     rf"(?:«\s*(?:{FORBIDDEN})\s*»"
-    rf"|(?<![A-Za-z0-9_'₀₁₂₃₄₅₆₇₈₉])({FORBIDDEN})(?![A-Za-z0-9_'₀₁₂₃₄₅₆₇₈₉])"
-    rf"|#eval(?![A-Za-z0-9_'₀₁₂₃₄₅₆₇₈₉])"
-    rf"|@\[\s*init\b)"
+    rf"|(?<![\w'₀-₉])({FORBIDDEN})(?![\w'₀-₉])"
+    rf"|#eval(?![\w'₀-₉])"
+    rf"|@\[[^\]]*\binit\b(?![\w'₀-₉]))"
 )
 
 files = sorted(pathlib.Path("VonKoch").rglob("*.lean")) + [pathlib.Path("VonKoch.lean")]
@@ -485,10 +541,10 @@ hits = []
 for p in files:
     raw = p.read_text(encoding="utf-8")
     stripped = strip_lean_comments_and_strings(raw)
-    for lineno, line in enumerate(stripped.splitlines(), 1):
-        for m in pattern.finditer(line):
-            tok = m.group(1) or m.group(0)
-            hits.append(f"{p}:{lineno}: forbidden token '{tok}'")
+    for m in pattern.finditer(stripped):
+        lineno = stripped.count("\n", 0, m.start()) + 1
+        tok = re.sub(r"\s+", " ", (m.group(1) or m.group(0))).strip()
+        hits.append(f"{p}:{lineno}: forbidden token '{tok}'")
 
 if hits:
     for h in hits:
