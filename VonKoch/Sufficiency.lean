@@ -147,9 +147,10 @@ private lemma sum_inv_gamma_pow_gt_eq_stieltjes {S T : ℝ} (hS : 0 < S) (hST : 
     ∑ ρ ∈ posZerosGt S T, (zetaZeroMult ρ : ℝ) / ρ.im ^ p =
       zeroCountGt S T T / T ^ p +
         ∫ t in S..T, zeroCountGt S T t * ((p : ℝ) * (t ^ (p + 1))⁻¹) := by
-  have hk : ContinuousOn (fun t : ℝ => (p : ℝ) * (t ^ (p + 1))⁻¹) (Set.Icc S T) :=
-    ContinuousOn.const_mul (ContinuousOn.inv₀ (continuousOn_id.pow (p + 1))
-      (fun t ht => pow_ne_zero (p + 1) (ne_of_gt (lt_of_lt_of_le hS ht.1)))) (p : ℝ)
+  have hk : ContinuousOn (fun t : ℝ => (p : ℝ) * (t ^ (p + 1))⁻¹) (Set.Icc S T) := by
+    refine ContinuousOn.const_mul (ContinuousOn.inv₀ (continuousOn_id.pow (p + 1)) ?_) (p : ℝ)
+    intro t ht
+    exact pow_ne_zero (p + 1) (ne_of_gt (lt_of_lt_of_le hS ht.1))
   have hF : ∀ t ∈ Set.Icc S T, HasDerivAt (fun u : ℝ => -(u ^ p)⁻¹)
       ((p : ℝ) * (t ^ (p + 1))⁻¹) t := by
     intro t ht
@@ -162,7 +163,6 @@ private lemma sum_inv_gamma_pow_gt_eq_stieltjes {S T : ℝ} (hS : 0 < S) (hST : 
     rw [hp_eq, hp1_eq]
     have hp_ne : t ^ (p - 1) ≠ 0 := pow_ne_zero (p - 1) ht0
     field_simp [ht0, hp_ne]
-    ring
   have hst := stieltjes_sum_sub hST (posZerosGt S T)
     (fun ρ hρ => (Finset.mem_filter.1 hρ).2)
     (fun ρ hρ => by
@@ -229,7 +229,7 @@ private lemma sum_zetaZeroMult_even_filter {T : ℝ} (P : ℝ → Prop) [Decidab
       rw [abs_of_pos hpos] at hP
       exact ⟨⟨hmem, hpos⟩, hP⟩
     · rintro ⟨⟨hmem, hpos⟩, hP⟩
-      exact ⟨hmem, by rwa [abs_of_pos hpos], hP⟩
+      exact ⟨hmem, by rw [abs_of_pos hpos]; exact hP, hpos⟩
   have hneg_eq : ∑ ρ ∈ negFilter, (zetaZeroMult ρ : ℝ) * f ρ.im =
       ∑ ρ ∈ (posZeros T).filter (fun ρ => P ρ.im), (zetaZeroMult ρ : ℝ) * f ρ.im := by
     refine Finset.sum_bij (fun ρ _ => starRingEnd ℂ ρ) ?_ ?_ ?_ ?_
@@ -259,7 +259,7 @@ private lemma sum_zetaZeroMult_even_filter {T : ℝ} (P : ℝ → Prop) [Decidab
 lemma sum_inv_gamma_gt_two_eq_stieltjes {T : ℝ} (hT : 2 ≤ T) :
     ∑ ρ ∈ posZerosGtTwo T, (zetaZeroMult ρ : ℝ) / ρ.im =
       zeroCountGtTwo T T / T + ∫ t in (2 : ℝ)..T, zeroCountGtTwo T t / t ^ 2 := by
-  rw [posZerosGtTwo_eq, zeroCountGtTwo_eq]
+  simp only [posZerosGtTwo_eq, zeroCountGtTwo_eq]
   simpa [pow_one, one_mul, div_eq_mul_inv] using
     sum_inv_gamma_pow_gt_eq_stieltjes (by norm_num : (0 : ℝ) < 2) hT 1 le_rfl
 
@@ -403,7 +403,7 @@ lemma sum_abs_inv_gamma_bound :
   have hrhs : ∑ ρ ∈ (posZeros T).filter (fun _ => True), (zetaZeroMult ρ : ℝ) * |ρ.im|⁻¹ =
       ∑ ρ ∈ posZeros T, (zetaZeroMult ρ : ℝ) / ρ.im := by
     refine Finset.sum_congr (by ext; simp) (fun ρ hρ => ?_)
-    have hpos : 0 < ρ.im := (Finset.mem_filter.1 (by simpa using hρ)).2
+    have hpos : 0 < ρ.im := (Finset.mem_filter.1 hρ).2
     rw [abs_of_pos hpos, div_eq_mul_inv]
   rw [hlhs, heven, hrhs]
   have h1 := hB_bound T hT
@@ -496,9 +496,10 @@ lemma sum_inv_gamma_sq_gt_bound :
       exact hcont.intervalIntegrable
     have hterm2 : ∫ t in S..T, zeroCountGt S T t * (2 * (t ^ 3)⁻¹) ≤
         (2 * A * (1 + 1 / Real.log 2)) * Real.log S / S := by
-      have hk : ContinuousOn (fun t : ℝ => 2 * (t ^ 3)⁻¹) (Set.Icc S T) :=
-        ContinuousOn.const_mul (ContinuousOn.inv₀ (continuousOn_id.pow 3)
-          (fun t ht => pow_ne_zero 3 (ne_of_gt (lt_of_lt_of_le hS_pos ht.1)))) 2
+      have hk : ContinuousOn (fun t : ℝ => 2 * (t ^ 3)⁻¹) (Set.Icc S T) := by
+        refine ContinuousOn.const_mul (ContinuousOn.inv₀ (continuousOn_id.pow 3) ?_) 2
+        intro t ht
+        exact pow_ne_zero 3 (ne_of_gt (lt_of_lt_of_le hS_pos ht.1))
       have h_mono : ∫ t in S..T, zeroCountGt S T t * (2 * (t ^ 3)⁻¹) ≤
           ∫ t in S..T, (2 * A) * (Real.log t / t ^ 2) :=
         zeroCountGt_stieltjes_integral_le hS hST hcount hk
