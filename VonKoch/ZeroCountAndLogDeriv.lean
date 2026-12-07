@@ -337,7 +337,7 @@ theorem norm_zetaMulSubOne_le_im_add_six_cube {z : ℂ}
     have h := hnorm_shift (-1) 4 (abs_le.2 ⟨by linarith, by linarith⟩)
     rwa [Complex.ofReal_neg, Complex.ofReal_one, ← sub_eq_add_neg] at h
   have hn_z : ‖z‖ ≤ |z.im| + 5 := by
-    have h := hnorm_shift 0 5 (abs_le.2 ⟨by linarith, hz2⟩)
+    have h := hnorm_shift 0 5 (abs_le.2 ⟨by linarith, by linarith⟩)
     rwa [Complex.ofReal_zero, add_zero] at h
   have hn_zp1 : ‖z + 1‖ ≤ |z.im| + 6 := by
     have h := hnorm_shift 1 6 (abs_le.2 ⟨by linarith, by linarith⟩)
@@ -555,12 +555,13 @@ private lemma sum_biUnion_le_of_nonneg {α β : Type*} (s : Finset α) (f : α �
       ≤ ∑ b ∈ s.biUnion f, ∑ a ∈ s, (if b ∈ f a then g b else 0) := by
         refine Finset.sum_le_sum (fun b hb => ?_)
         rcases Finset.mem_biUnion.1 hb with ⟨a, ha, hba⟩
-        calc g b = if b ∈ f a then g b else 0 := (if_pos hba).symm
-          _ ≤ ∑ a' ∈ s, (if b ∈ f a' then g b else 0) :=
-              Finset.single_le_sum (fun a' _ => by
-                by_cases hba' : b ∈ f a'
-                · rw [if_pos hba']; exact hg b
-                · rw [if_neg hba']) ha
+        calc g b = if b ∈ f a then g b else 0 := by simp [hba]
+          _ ≤ ∑ a' ∈ s, (if b ∈ f a' then g b else 0) := by
+              refine Finset.single_le_sum (f := fun a' => if b ∈ f a' then g b else 0) ?_ ha
+              intro a' _
+              by_cases hba' : b ∈ f a'
+              · simp [hba', hg b]
+              · simp [hba']
     _ = ∑ a ∈ s, ∑ b ∈ s.biUnion f, (if b ∈ f a then g b else 0) := Finset.sum_comm
     _ = ∑ a ∈ s, ∑ b ∈ f a, g b := by
         refine Finset.sum_congr rfl (fun a ha => ?_)

@@ -245,7 +245,7 @@ theorem thetaBound_of_psiBound (hψ : PsiBound) : ThetaBound := by
     _ ≤ M * Real.sqrt x * (Real.log x) ^ 2 + 2 * Real.sqrt x * Real.log x :=
         add_le_add (hbound x hx) hdiff
     _ ≤ M * Real.sqrt x * (Real.log x) ^ 2 + (2 / Real.log 2) * Real.sqrt x * (Real.log x) ^ 2 :=
-        add_le_add_left (two_sqrt_mul_log_le hx) _
+        add_le_add le_rfl (two_sqrt_mul_log_le hx)
     _ = (M + 2 / Real.log 2) * Real.sqrt x * (Real.log x) ^ 2 := by ring
 
 /-- Derives `PsiBound` from `ThetaBound` using Chebyshev's elementary `|ψ - θ|` bound. -/
@@ -259,7 +259,7 @@ theorem psiBound_of_thetaBound (hθ : ThetaBound) : PsiBound := by
     _ ≤ K * Real.sqrt x * (Real.log x) ^ 2 + 2 * Real.sqrt x * Real.log x :=
         add_le_add (hbound x hx) hdiff
     _ ≤ K * Real.sqrt x * (Real.log x) ^ 2 + (2 / Real.log 2) * Real.sqrt x * (Real.log x) ^ 2 :=
-        add_le_add_left (two_sqrt_mul_log_le hx) _
+        add_le_add le_rfl (two_sqrt_mul_log_le hx)
     _ = (K + 2 / Real.log 2) * Real.sqrt x * (Real.log x) ^ 2 := by ring
 
 private lemma integral_rpow_neg_half {x : ℝ} (hx : 2 ≤ x) :

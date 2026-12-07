@@ -553,7 +553,8 @@ theorem rectIntegral_eq_two_pi_I_mul_sum_res
     · have hU_minus : IsOpen (U \ (P : Set ℂ)) := hU.sdiff P.finite_toSet.isClosed
       have h_ev : H_ext =ᶠ[𝓝 s] H := by
         filter_upwards [hU_minus.mem_nhds ⟨hsU, hsP⟩] with z hz
-        simp [H_ext, hz.2]
+        have hzP : z ∉ P := hz.2
+        simp [H_ext, hzP]
       exact (differentiableAt_sub_sum_pole hU P G res hG hsU hsP).congr_of_eventuallyEq h_ev
   have hH_ext_rect : rectIntegral H_ext a b c d = 0 :=
     rectIntegral_eq_zero_of_differentiableOn hab.le hcd.le
