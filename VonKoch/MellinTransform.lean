@@ -28,6 +28,7 @@ private lemma cpow_ofReal_add_one {x : ℝ} (hx : 0 < x) (s : ℂ) :
   congr 1
   ring
 
+/-- Integrability of `x ↦ ψ(x) * x^(-(s + 1))` on `(1, ∞)` for `Re(s) > 1`. -/
 lemma integrableOn_psi_mul_cpow {s : ℂ} (hs : 1 < s.re) :
     IntegrableOn (fun x : ℝ => (Chebyshev.psi x : ℂ) * (x : ℂ) ^ (-(s + 1)))
       (Set.Ioi (1 : ℝ)) volume := by
@@ -56,6 +57,7 @@ lemma integrableOn_psi_mul_cpow {s : ℂ} (hs : 1 < s.re) :
           congr 1
           ring
 
+/-- Integrability of `x ↦ x * x^(-(s + 1))` on `(1, ∞)` for `Re(s) > 1`. -/
 lemma integrableOn_id_mul_cpow {s : ℂ} (hs : 1 < s.re) :
     IntegrableOn (fun x : ℝ => (x : ℂ) * (x : ℂ) ^ (-(s + 1)))
       (Set.Ioi (1 : ℝ)) volume := by
@@ -140,6 +142,7 @@ private lemma psi_mellin_telescope (s : ℂ) :
     rw [hpsi_c]
     ring
 
+/-- Mellin transform identity `-ζ'(s) / ζ(s) = s * ∫ x > 1, ψ(x) * x^(-(s + 1)) dx` for `Re(s) > 1`. -/
 theorem LSeries_vonMangoldt_eq_mellin_psi {s : ℂ} (hs : 1 < s.re) :
     -deriv riemannZeta s / riemannZeta s =
       s * ∫ x in Set.Ioi (1 : ℝ), (Chebyshev.psi x : ℂ) * (x : ℂ) ^ (-(s + 1)) := by
@@ -233,6 +236,7 @@ theorem LSeries_vonMangoldt_eq_mellin_psi {s : ℂ} (hs : 1 < s.re) :
   rw [← ArithmeticFunction.LSeries_vonMangoldt_eq_deriv_riemannZeta_div hs]
   exact hlim.symm
 
+/-- Closed form `s * ∫ x > 1, x * x^(-(s + 1)) dx = s / (s - 1)` for `Re(s) > 1`. -/
 theorem mellin_id_eq {s : ℂ} (hs : 1 < s.re) :
     s * ∫ x in Set.Ioi (1 : ℝ), (x : ℂ) * (x : ℂ) ^ (-(s + 1)) = s / (s - 1) := by
   have hs1 : s - 1 ≠ 0 := by intro h; have := congrArg Complex.re h; simp at this; linarith
@@ -260,6 +264,7 @@ theorem mellin_id_eq {s : ℂ} (hs : 1 < s.re) :
   field_simp [hs1, h1s]
   ring
 
+/-- Relates `-ζ'(s) / ζ(s) - s / (s - 1)` to `s * mellinPsiSubX s` for `Re(s) > 1`. -/
 theorem neg_deriv_riemannZeta_div_sub_eq {s : ℂ} (hs : 1 < s.re) :
     -deriv riemannZeta s / riemannZeta s - s / (s - 1) = s * mellinPsiSubX s := by
   rw [LSeries_vonMangoldt_eq_mellin_psi hs, ← mellin_id_eq hs]
@@ -285,6 +290,7 @@ private lemma log_le_rpow_div {x δ : ℝ} (hx : 1 ≤ x) (hδ : 0 < δ) :
   calc Real.log x = δ⁻¹ * (δ * Real.log x) := by field_simp [ne_of_gt hδ]
     _ ≤ δ⁻¹ * x ^ δ := mul_le_mul_of_nonneg_left h2 (by positivity)
 
+/-- Holomorphicity of `mellinPsiSubX` on the half-plane `Re(s) > 1/2` assuming `PsiBound`. -/
 theorem differentiableOn_mellinPsiSubX (hψ : PsiBound) :
     DifferentiableOn ℂ mellinPsiSubX {s : ℂ | (1 / 2 : ℝ) < s.re} := by
   rcases hψ with ⟨M, hM, hbound⟩

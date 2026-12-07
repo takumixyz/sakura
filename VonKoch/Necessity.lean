@@ -16,9 +16,11 @@ namespace VonKoch
 def rightHalfPlanePunctured : Set ℂ :=
   {s : ℂ | (1 / 2 : ℝ) < s.re} \ {1}
 
+/-- Openness of the punctured half-plane `rightHalfPlanePunctured`. -/
 lemma isOpen_rightHalfPlanePunctured : IsOpen rightHalfPlanePunctured :=
   (isOpen_lt continuous_const Complex.continuous_re).sdiff isClosed_singleton
 
+/-- Preconnectedness of `rightHalfPlanePunctured`. -/
 lemma isPreconnected_rightHalfPlanePunctured : IsPreconnected rightHalfPlanePunctured := by
   let U₁ : Set ℂ := {s : ℂ | (1 / 2 : ℝ) < s.re ∧ 0 < s.im}
   let U₂ : Set ℂ := {s : ℂ | (1 / 2 : ℝ) < s.re ∧ s.im < 0}
@@ -67,6 +69,7 @@ lemma isPreconnected_rightHalfPlanePunctured : IsPreconnected rightHalfPlanePunc
   rw [heq]
   exact hall_p
 
+/-- Analytic continuation of `-ζ'(s) / ζ(s)` on `Re(s) > 1/2` under `PsiBound`. -/
 noncomputable def H (s : ℂ) : ℂ :=
   s * mellinPsiSubX s + s / (s - 1)
 
@@ -88,6 +91,7 @@ private lemma analyticOnNhd_H (hψ : PsiBound) :
     AnalyticOnNhd ℂ H rightHalfPlanePunctured :=
   (differentiableOn_H hψ).analyticOnNhd isOpen_rightHalfPlanePunctured
 
+/-- Identity `-ζ'(s) = ζ(s) * H(s)` on `rightHalfPlanePunctured` by analytic continuation. -/
 lemma neg_deriv_riemannZeta_eq_mul_H (hψ : PsiBound) :
     Set.EqOn (fun s => -deriv riemannZeta s) (fun s => riemannZeta s * H s)
       rightHalfPlanePunctured := by
@@ -115,6 +119,7 @@ lemma neg_deriv_riemannZeta_eq_mul_H (hψ : PsiBound) :
     linear_combination hmul
   exact hf.eqOn_of_preconnected_of_eventuallyEq hg isPreconnected_rightHalfPlanePunctured h2 hev
 
+/-- Non-vanishing of `ζ(s)` on `Re(s) > 1/2` (`s ≠ 1`) assuming `PsiBound`. -/
 theorem riemannZeta_ne_zero_of_half_lt_re (hψ : PsiBound)
     {s₀ : ℂ} (hre : (1 / 2 : ℝ) < s₀.re) (hne1 : s₀ ≠ 1) :
     riemannZeta s₀ ≠ 0 := by
@@ -198,6 +203,7 @@ theorem riemannZeta_ne_zero_of_half_lt_re (hψ : PsiBound)
   · exact hk_ne hk0
   · exact hg_ne hg0
 
+/-- Deduced Riemann Hypothesis from the Chebyshev `ψ` remainder bound `PsiBound`. -/
 theorem riemannHypothesis_of_psiBound (hψ : PsiBound) : RiemannHypothesis := by
   intro s hs_zero hnot_triv hne1
   rcases lt_trichotomy s.re (1 / 2 : ℝ) with hlt | heq | hgt
@@ -257,6 +263,7 @@ theorem riemannHypothesis_of_psiBound (hψ : PsiBound) : RiemannHypothesis := by
   · exact heq
   · exact False.elim (riemannZeta_ne_zero_of_half_lt_re hψ hgt hne1 hs_zero)
 
+/-- Deduced Riemann Hypothesis from Helge von Koch's inequality `KochBound`. -/
 theorem riemannHypothesis_of_kochBound (h : KochBound) : RiemannHypothesis :=
   riemannHypothesis_of_psiBound (psiBound_iff_kochBound.mpr h)
 

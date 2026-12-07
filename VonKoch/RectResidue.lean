@@ -18,6 +18,7 @@ noncomputable def rectIntegral (f : ℂ → ℂ) (a b c d : ℝ) : ℂ :=
   (∫ x in a..b, f (x + Complex.I * c) - f (x + Complex.I * d)) +
     Complex.I * ∫ y in c..d, f (b + Complex.I * y) - f (a + Complex.I * y)
 
+/-- Congruence of `rectIntegral` for integrands agreeing on all four edges of the rectangle. -/
 lemma rectIntegral_congr {f g : ℂ → ℂ} {a b c d : ℝ}
     (hc : ∀ x ∈ Set.uIcc a b, f (x + Complex.I * c) = g (x + Complex.I * c))
     (hd : ∀ x ∈ Set.uIcc a b, f (x + Complex.I * d) = g (x + Complex.I * d))
@@ -32,6 +33,7 @@ lemma rectIntegral_congr {f g : ℂ → ℂ} {a b c d : ℝ}
     refine intervalIntegral.integral_congr (fun y hy => ?_)
     rw [hb y hy, ha y hy]
 
+/-- Additivity of `rectIntegral` under boundary integrability of both summands. -/
 lemma rectIntegral_add {f g : ℂ → ℂ} {a b c d : ℝ}
     (hfc : IntervalIntegrable (fun x : ℝ => f (x + Complex.I * c)) volume a b)
     (hfd : IntervalIntegrable (fun x : ℝ => f (x + Complex.I * d)) volume a b)
@@ -68,6 +70,7 @@ lemma rectIntegral_add {f g : ℂ → ℂ} {a b c d : ℝ}
   rw [hh, hv]
   ring
 
+/-- Constant-multiple homogeneity of `rectIntegral`. -/
 lemma rectIntegral_const_mul (w : ℂ) (f : ℂ → ℂ) (a b c d : ℝ) :
     rectIntegral (fun s => w * f s) a b c d = w * rectIntegral f a b c d := by
   unfold rectIntegral
@@ -94,43 +97,30 @@ private lemma intervalIntegrable_sum_apply {ι : Type*} (s : Finset ι) (f : ι 
   rw [hEq]
   exact IntervalIntegrable.sum s hf
 
+/-- Finite-sum linearity of `rectIntegral` over a `Finset` under edgewise integrability. -/
 lemma rectIntegral_finset_sum {ι : Type*} (s : Finset ι) (f : ι → ℂ → ℂ) {a b c d : ℝ}
     (hc : ∀ i ∈ s, IntervalIntegrable (fun x : ℝ => f i (x + Complex.I * c)) volume a b)
     (hd : ∀ i ∈ s, IntervalIntegrable (fun x : ℝ => f i (x + Complex.I * d)) volume a b)
     (hb : ∀ i ∈ s, IntervalIntegrable (fun y : ℝ => f i (b + Complex.I * y)) volume c d)
     (ha : ∀ i ∈ s, IntervalIntegrable (fun y : ℝ => f i (a + Complex.I * y)) volume c d) :
     rectIntegral (fun z => ∑ i ∈ s, f i z) a b c d = ∑ i ∈ s, rectIntegral (f i) a b c d := by
-  classical
-  induction s using Finset.induction_on with
-  | empty =>
-    simp [rectIntegral]
-  | insert i s his ih =>
-    rw [Finset.sum_insert his]
-    have hc_i := hc i (Finset.mem_insert_self i s)
-    have hd_i := hd i (Finset.mem_insert_self i s)
-    have hb_i := hb i (Finset.mem_insert_self i s)
-    have ha_i := ha i (Finset.mem_insert_self i s)
-    have hc_s : ∀ j ∈ s, IntervalIntegrable (fun x : ℝ => f j (x + Complex.I * c)) volume a b :=
-      fun j hj => hc j (Finset.mem_insert_of_mem hj)
-    have hd_s : ∀ j ∈ s, IntervalIntegrable (fun x : ℝ => f j (x + Complex.I * d)) volume a b :=
-      fun j hj => hd j (Finset.mem_insert_of_mem hj)
-    have hb_s : ∀ j ∈ s, IntervalIntegrable (fun y : ℝ => f j (b + Complex.I * y)) volume c d :=
-      fun j hj => hb j (Finset.mem_insert_of_mem hj)
-    have ha_s : ∀ j ∈ s, IntervalIntegrable (fun y : ℝ => f j (a + Complex.I * y)) volume c d :=
-      fun j hj => ha j (Finset.mem_insert_of_mem hj)
-    have hsum_c : IntervalIntegrable (fun x : ℝ => ∑ j ∈ s, f j (x + Complex.I * c)) volume a b :=
-      intervalIntegrable_sum_apply s _ hc_s
-    have hsum_d : IntervalIntegrable (fun x : ℝ => ∑ j ∈ s, f j (x + Complex.I * d)) volume a b :=
-      intervalIntegrable_sum_apply s _ hd_s
-    have hsum_b : IntervalIntegrable (fun y : ℝ => ∑ j ∈ s, f j (b + Complex.I * y)) volume c d :=
-      intervalIntegrable_sum_apply s _ hb_s
-    have hsum_a : IntervalIntegrable (fun y : ℝ => ∑ j ∈ s, f j (a + Complex.I * y)) volume c d :=
-      intervalIntegrable_sum_apply s _ ha_s
-    have hcongr : (fun z : ℂ => ∑ j ∈ insert i s, f j z) =
-        (fun z : ℂ => f i z + ∑ j ∈ s, f j z) := by
-      ext z; exact Finset.sum_insert his
-    rw [hcongr, rectIntegral_add hc_i hd_i hb_i ha_i hsum_c hsum_d hsum_b hsum_a,
-      ih hc_s hd_s hb_s ha_s]
+  unfold rectIntegral
+  have hh : (∫ x in a..b, (∑ i ∈ s, f i (x + Complex.I * c)) - ∑ i ∈ s, f i (x + Complex.I * d)) =
+      ∑ i ∈ s, ∫ x in a..b, f i (x + Complex.I * c) - f i (x + Complex.I * d) := by
+    have hcongr : (fun x : ℝ => (∑ i ∈ s, f i (x + Complex.I * c)) - ∑ i ∈ s, f i (x + Complex.I * d)) =
+        (fun x : ℝ => ∑ i ∈ s, (f i (x + Complex.I * c) - f i (x + Complex.I * d))) := by
+      ext x; rw [← Finset.sum_sub_distrib]
+    rw [hcongr]
+    exact intervalIntegral.integral_finsetSum (fun i hi => (hc i hi).sub (hd i hi))
+  have hv : (∫ y in c..d, (∑ i ∈ s, f i (b + Complex.I * y)) - ∑ i ∈ s, f i (a + Complex.I * y)) =
+      ∑ i ∈ s, ∫ y in c..d, f i (b + Complex.I * y) - f i (a + Complex.I * y) := by
+    have hcongr : (fun y : ℝ => (∑ i ∈ s, f i (b + Complex.I * y)) - ∑ i ∈ s, f i (a + Complex.I * y)) =
+        (fun y : ℝ => ∑ i ∈ s, (f i (b + Complex.I * y) - f i (a + Complex.I * y))) := by
+      ext y; rw [← Finset.sum_sub_distrib]
+    rw [hcongr]
+    exact intervalIntegral.integral_finsetSum (fun i hi => (hb i hi).sub (ha i hi))
+  rw [hh, hv, Finset.mul_sum]
+  exact (Finset.sum_add_distrib).symm
 
 private lemma rect_boundary_mem_Icc {a b c d : ℝ} (hab : a ≤ b) (hcd : c ≤ d) :
     (∀ x ∈ Set.uIcc a b, (x : ℂ) + Complex.I * c ∈ Set.Icc a b ×ℂ Set.Icc c d) ∧
@@ -177,6 +167,7 @@ private lemma rect_boundary_not_mem_Ioo {a b c d : ℝ} {p : ℂ}
     simp at this
     linarith
 
+/-- Cauchy-Goursat theorem on a closed rectangle `[a, b] × [c, d]`: `rectIntegral f a b c d = 0`. -/
 lemma rectIntegral_eq_zero_of_differentiableOn {f : ℂ → ℂ} {a b c d : ℝ}
     (hab : a ≤ b) (hcd : c ≤ d)
     (hf : DifferentiableOn ℂ f (Set.Icc a b ×ℂ Set.Icc c d)) :
@@ -341,6 +332,7 @@ private lemma hasDerivAt_vert_inv_sub (p : ℂ) {x₀ : ℝ} (hx₀ : x₀ ≠ p
     field_simp [huv_ne]
     ring
 
+/-- Fundamental rectangle contour integral of `(s - p)⁻¹` around an interior point `p`. -/
 lemma rectIntegral_inv_sub {a b c d : ℝ} {p : ℂ}
     (hp : p ∈ Set.Ioo a b ×ℂ Set.Ioo c d) :
     rectIntegral (fun s => (s - p)⁻¹) a b c d = 2 * Real.pi * Complex.I := by
@@ -443,6 +435,7 @@ lemma rectIntegral_inv_sub {a b c d : ℝ} {p : ℂ}
   push_cast
   ring
 
+/-- Normalized rectangle contour integral `(2πi)⁻¹ * rectIntegral (s - p)⁻¹ = 1` for interior `p`. -/
 theorem one_div_two_pi_I_mul_rectIntegral_inv_sub {a b c d : ℝ} {p : ℂ}
     (hp : p ∈ Set.Ioo a b ×ℂ Set.Ioo c d) :
     (1 / (2 * Real.pi * Complex.I)) * rectIntegral (fun s => (s - p)⁻¹) a b c d = 1 := by
@@ -463,6 +456,81 @@ lemma tendsto_sub_div_of_hasDerivAt {f G : ℂ → ℂ} {p f' : ℂ}
   rw [hs, slope_def_field]
   ring
 
+private lemma differentiableAt_sum_pole (S : Finset ℂ) (res : ℂ → ℂ) {s : ℂ} (hs : s ∉ S) :
+    DifferentiableAt ℂ (fun z => ∑ q ∈ S, res q / (z - q)) s := by
+  refine DifferentiableAt.fun_sum (fun q hq => ?_)
+  have hsq : s - q ≠ 0 := sub_ne_zero.mpr (fun h => hs (h ▸ hq))
+  exact (differentiableAt_const (res q)).div (differentiableAt_id.sub_const q) hsq
+
+private lemma differentiableAt_sub_sum_pole
+    {U : Set ℂ} (hU : IsOpen U) (P : Finset ℂ)
+    (G res : ℂ → ℂ) (hG : DifferentiableOn ℂ G (U \ (P : Set ℂ)))
+    {s : ℂ} (hsU : s ∈ U) (hsP : s ∉ P) :
+    DifferentiableAt ℂ (fun z => G z - ∑ p ∈ P, res p / (z - p)) s := by
+  have hU_minus : IsOpen (U \ (P : Set ℂ)) := hU.sdiff P.finite_toSet.isClosed
+  have hGs : DifferentiableAt ℂ G s := hG.differentiableAt (hU_minus.mem_nhds ⟨hsU, hsP⟩)
+  exact hGs.sub (differentiableAt_sum_pole P res hsP)
+
+private lemma differentiableAt_ext_at_pole
+    {U : Set ℂ} (hU : IsOpen U) (P : Finset ℂ)
+    (G res : ℂ → ℂ) (hG : DifferentiableOn ℂ G (U \ (P : Set ℂ)))
+    {s L : ℂ} (hsU : s ∈ U) (hsP : s ∈ P)
+    (hL : Tendsto (fun z => G z - res s / (z - s)) (𝓝[≠] s) (𝓝 L)) :
+    DifferentiableAt ℂ
+      (fun z => if z ∈ P then limUnder (𝓝[≠] z) (fun w => G w - ∑ p ∈ P, res p / (w - p))
+        else G z - ∑ p ∈ P, res p / (z - p)) s := by
+  let H : ℂ → ℂ := fun z => G z - ∑ p ∈ P, res p / (z - p)
+  let H_ext : ℂ → ℂ := fun z => if z ∈ P then limUnder (𝓝[≠] z) H else H z
+  change DifferentiableAt ℂ H_ext s
+  have h_other_cont : ContinuousAt (fun z => ∑ q ∈ P.erase s, res q / (z - q)) s :=
+    (differentiableAt_sum_pole (P.erase s) res (Finset.notMem_erase s P)).continuousAt
+  have h_other : Tendsto (fun z => ∑ q ∈ P.erase s, res q / (z - q))
+      (𝓝[≠] s) (𝓝 (∑ q ∈ P.erase s, res q / (s - q))) :=
+    h_other_cont.tendsto.mono_left nhdsWithin_le_nhds
+  let L_H : ℂ := L - ∑ q ∈ P.erase s, res q / (s - q)
+  have hH_tendsto : Tendsto H (𝓝[≠] s) (𝓝 L_H) := by
+    have hcongr : H = (fun z => (G z - res s / (z - s)) - ∑ q ∈ P.erase s, res q / (z - q)) := by
+      ext z
+      dsimp [H]
+      rw [← Finset.add_sum_erase P (fun q => res q / (z - q)) hsP]
+      ring
+    rw [hcongr]
+    exact hL.sub h_other
+  have h_near : ∀ᶠ z in 𝓝[≠] s, ‖H z - L_H‖ < 1 :=
+    (Metric.tendsto_nhds.mp hH_tendsto 1 one_pos).mono fun z hz => by simpa [dist_eq_norm] using hz
+  rw [eventually_nhdsWithin_iff] at h_near
+  have hV_open : IsOpen (U \ ((P.erase s : Finset ℂ) : Set ℂ)) :=
+    hU.sdiff (P.erase s).finite_toSet.isClosed
+  have hsV : s ∈ U \ ((P.erase s : Finset ℂ) : Set ℂ) := ⟨hsU, Finset.notMem_erase s P⟩
+  have h_int_nhds : (U \ ((P.erase s : Finset ℂ) : Set ℂ)) ∩ {z | z ≠ s → ‖H z - L_H‖ < 1} ∈ 𝓝 s :=
+    Filter.inter_mem (hV_open.mem_nhds hsV) h_near
+  obtain ⟨r, hr_pos, hr_sub⟩ := Metric.mem_nhds_iff.mp h_int_nhds
+  have hH_diff_ball : DifferentiableOn ℂ H (Metric.ball s r \ {s}) := by
+    intro z hz
+    have hz_mem := hr_sub hz.1
+    have hzP : z ∉ P := fun h => hz_mem.1.2 (Finset.mem_erase.mpr ⟨hz.2, h⟩)
+    exact (differentiableAt_sub_sum_pole hU P G res hG hz_mem.1.1 hzP).differentiableWithinAt
+  have hH_bdd : BddAbove (norm ∘ H '' (Metric.ball s r \ {s})) := by
+    refine ⟨‖L_H‖ + 1, ?_⟩
+    rintro _ ⟨z, hz, rfl⟩
+    have hz_lt : ‖H z - L_H‖ < 1 := (hr_sub hz.1).2 hz.2
+    calc ‖H z‖ = ‖(H z - L_H) + L_H‖ := by rw [sub_add_cancel]
+      _ ≤ ‖H z - L_H‖ + ‖L_H‖ := norm_add_le _ _
+      _ ≤ 1 + ‖L_H‖ := by linarith
+      _ = ‖L_H‖ + 1 := by ring
+  have h_upd_diff : DifferentiableOn ℂ (Function.update H s (limUnder (𝓝[≠] s) H)) (Metric.ball s r) :=
+    Complex.differentiableOn_update_limUnder_of_bddAbove (Metric.ball_mem_nhds s hr_pos)
+      hH_diff_ball hH_bdd
+  have h_eq_ball : Set.EqOn H_ext (Function.update H s (limUnder (𝓝[≠] s) H)) (Metric.ball s r) := by
+    intro z hz
+    by_cases hzs : z = s
+    · subst hzs
+      simp [H_ext, hsP]
+    · have hz_not_erase : z ∉ P.erase s := (hr_sub hz).1.2
+      have hzP : z ∉ P := fun h => hz_not_erase (Finset.mem_erase.mpr ⟨hzs, h⟩)
+      simp [H_ext, hzP, hzs]
+  exact (h_upd_diff.congr h_eq_ball).differentiableAt (Metric.ball_mem_nhds s hr_pos)
+
 /-- **Simple-Pole Rectangle Residue Theorem**.
 If `G` is complex differentiable on `U \ P` for an open set `U ⊇ [a, b] × [c, d]` and a finite set
 `P ⊆ (a, b) × (c, d)` of simple poles with residues `res p`, then
@@ -477,93 +545,16 @@ theorem rectIntegral_eq_two_pi_I_mul_sum_res
     rectIntegral G a b c d = (2 * Real.pi * Complex.I) * ∑ p ∈ P, res p := by
   let H : ℂ → ℂ := fun s => G s - ∑ p ∈ P, res p / (s - p)
   let H_ext : ℂ → ℂ := fun s => if s ∈ P then limUnder (𝓝[≠] s) H else H s
-  have hH_diff_away : ∀ s ∈ U, s ∉ P → DifferentiableAt ℂ H s := by
-    intro s hsU hsP
-    have hU_minus : IsOpen (U \ (P : Set ℂ)) := hU.sdiff P.finite_toSet.isClosed
-    have hGs : DifferentiableAt ℂ G s := hG.differentiableAt (hU_minus.mem_nhds ⟨hsU, hsP⟩)
-    have hsum : DifferentiableAt ℂ (fun z => ∑ p ∈ P, res p / (z - p)) s := by
-      refine DifferentiableAt.fun_sum (fun p hp => ?_)
-      have hsp : s - p ≠ 0 := sub_ne_zero.mpr (fun h => hsP (h ▸ hp))
-      exact (differentiableAt_const (res p)).div (differentiableAt_id.sub_const p) hsp
-    exact hGs.sub hsum
   have hH_ext_diff : ∀ s ∈ U, DifferentiableAt ℂ H_ext s := by
     intro s hsU
     by_cases hsP : s ∈ P
     · obtain ⟨L, hL⟩ := hres s hsP
-      have h_other_cont : ContinuousAt (fun z => ∑ q ∈ P.erase s, res q / (z - q)) s := by
-        have hsum_cont : ∀ (S : Finset ℂ),
-            (∀ q ∈ S, ContinuousAt (fun z => res q / (z - q)) s) →
-            ContinuousAt (fun z => ∑ q ∈ S, res q / (z - q)) s := by
-          intro S hS
-          induction S using Finset.induction_on with
-          | empty => simpa using continuousAt_const
-          | insert q S hq ih =>
-            have hq_cont := hS q (Finset.mem_insert_self q S)
-            have hS_cont := ih (fun r hr => hS r (Finset.mem_insert_of_mem hr))
-            have hcongr : (fun z => ∑ r ∈ insert q S, res r / (z - r)) =
-                (fun z => res q / (z - q) + ∑ r ∈ S, res r / (z - r)) := by
-              ext z; exact Finset.sum_insert hq
-            rw [hcongr]
-            exact hq_cont.add hS_cont
-        refine hsum_cont (P.erase s) (fun q hq => ?_)
-        have hsq : s - q ≠ 0 := sub_ne_zero.mpr (Finset.ne_of_mem_erase hq).symm
-        exact continuousAt_const.div (continuousAt_id.sub continuousAt_const) hsq
-      have h_other : Tendsto (fun z => ∑ q ∈ P.erase s, res q / (z - q))
-          (𝓝[≠] s) (𝓝 (∑ q ∈ P.erase s, res q / (s - q))) :=
-        h_other_cont.tendsto.mono_left nhdsWithin_le_nhds
-      let L_H : ℂ := L - ∑ q ∈ P.erase s, res q / (s - q)
-      have hH_tendsto : Tendsto H (𝓝[≠] s) (𝓝 L_H) := by
-        have hcongr : H = (fun z => (G z - res s / (z - s)) - ∑ q ∈ P.erase s, res q / (z - q)) := by
-          ext z
-          dsimp [H]
-          rw [← Finset.add_sum_erase P (fun q => res q / (z - q)) hsP]
-          ring
-        rw [hcongr]
-        exact hL.sub h_other
-      have h_near : ∀ᶠ z in 𝓝[≠] s, ‖H z - L_H‖ < 1 :=
-        (Metric.tendsto_nhds.mp hH_tendsto 1 one_pos).mono fun z hz => by simpa [dist_eq_norm] using hz
-      rw [eventually_nhdsWithin_iff] at h_near
-      have hV_open : IsOpen (U \ ((P.erase s : Finset ℂ) : Set ℂ)) :=
-        hU.sdiff (P.erase s).finite_toSet.isClosed
-      have hsV : s ∈ U \ ((P.erase s : Finset ℂ) : Set ℂ) := ⟨hsU, Finset.notMem_erase s P⟩
-      have h_int_nhds : (U \ ((P.erase s : Finset ℂ) : Set ℂ)) ∩ {z | z ≠ s → ‖H z - L_H‖ < 1} ∈ 𝓝 s :=
-        Filter.inter_mem (hV_open.mem_nhds hsV) h_near
-      obtain ⟨r, hr_pos, hr_sub⟩ := Metric.mem_nhds_iff.mp h_int_nhds
-      have hH_diff_ball : DifferentiableOn ℂ H (Metric.ball s r \ {s}) := by
-        intro z hz
-        have hz_mem := hr_sub hz.1
-        have hzU : z ∈ U := hz_mem.1.1
-        have hz_not_erase : z ∉ P.erase s := hz_mem.1.2
-        have hz_ne : z ≠ s := hz.2
-        have hzP : z ∉ P := fun h => hz_not_erase (Finset.mem_erase.mpr ⟨hz_ne, h⟩)
-        exact (hH_diff_away z hzU hzP).differentiableWithinAt
-      have hH_bdd : BddAbove (norm ∘ H '' (Metric.ball s r \ {s})) := by
-        refine ⟨‖L_H‖ + 1, ?_⟩
-        rintro _ ⟨z, hz, rfl⟩
-        have hz_lt : ‖H z - L_H‖ < 1 := (hr_sub hz.1).2 hz.2
-        calc ‖H z‖ = ‖(H z - L_H) + L_H‖ := by rw [sub_add_cancel]
-          _ ≤ ‖H z - L_H‖ + ‖L_H‖ := norm_add_le _ _
-          _ ≤ 1 + ‖L_H‖ := by linarith
-          _ = ‖L_H‖ + 1 := by ring
-      have h_upd_diff : DifferentiableOn ℂ (Function.update H s (limUnder (𝓝[≠] s) H)) (Metric.ball s r) :=
-        Complex.differentiableOn_update_limUnder_of_bddAbove (Metric.ball_mem_nhds s hr_pos)
-          hH_diff_ball hH_bdd
-      have h_eq_ball : Set.EqOn H_ext (Function.update H s (limUnder (𝓝[≠] s) H)) (Metric.ball s r) := by
-        intro z hz
-        by_cases hzs : z = s
-        · subst hzs
-          simp [H_ext, hsP]
-        · have hz_not_erase : z ∉ P.erase s := (hr_sub hz).1.2
-          have hzP : z ∉ P := fun h => hz_not_erase (Finset.mem_erase.mpr ⟨hzs, h⟩)
-          simp [H_ext, hzP, hzs]
-      have h_ext_ball : DifferentiableOn ℂ H_ext (Metric.ball s r) := h_upd_diff.congr h_eq_ball
-      exact h_ext_ball.differentiableAt (Metric.ball_mem_nhds s hr_pos)
+      exact differentiableAt_ext_at_pole hU P G res hG hsU hsP hL
     · have hU_minus : IsOpen (U \ (P : Set ℂ)) := hU.sdiff P.finite_toSet.isClosed
       have h_ev : H_ext =ᶠ[𝓝 s] H := by
         filter_upwards [hU_minus.mem_nhds ⟨hsU, hsP⟩] with z hz
-        have hzP : z ∉ P := hz.2
-        simp [H_ext, hzP]
-      exact (hH_diff_away s hsU hsP).congr_of_eventuallyEq h_ev
+        simp [H_ext, hz.2]
+      exact (differentiableAt_sub_sum_pole hU P G res hG hsU hsP).congr_of_eventuallyEq h_ev
   have hH_ext_rect : rectIntegral H_ext a b c d = 0 :=
     rectIntegral_eq_zero_of_differentiableOn hab.le hcd.le
       (fun s hs => (hH_ext_diff s (hrect hs)).differentiableWithinAt)
@@ -606,7 +597,7 @@ theorem rectIntegral_eq_two_pi_I_mul_sum_res
       (fun y => sub_ne_zero.mpr ((rect_boundary_not_mem_Ioo (hP p hp)).2.2.2 y))
   have hH_cont : ContinuousOn H (Set.Icc a b ×ℂ Set.Icc c d \ (P : Set ℂ)) := by
     intro s hs
-    exact (hH_diff_away s (hrect hs.1) hs.2).continuousAt.continuousWithinAt
+    exact (differentiableAt_sub_sum_pole hU P G res hG (hrect hs.1) hs.2).continuousAt.continuousWithinAt
   have hmem := rect_boundary_mem_Icc hab.le hcd.le
   have hint_H_c : IntervalIntegrable (fun x : ℝ => H (x + Complex.I * c)) volume a b := by
     refine ContinuousOn.intervalIntegrable ?_

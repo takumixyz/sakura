@@ -21,6 +21,14 @@ namespace VonKoch
 noncomputable def posZeros (T : ℝ) : Finset ℂ :=
   (zetaNontrivialZerosUpTo T).filter (fun ρ => 0 < ρ.im)
 
+/-- Positive-imaginary-part nontrivial zeros with `S < Im(ρ) ≤ T`. -/
+noncomputable def posZerosGt (S T : ℝ) : Finset ℂ :=
+  (posZeros T).filter (fun ρ => S < ρ.im)
+
+/-- Zero-counting step function `N_{>S}(t)` over `posZerosGt S T`. -/
+noncomputable def zeroCountGt (S T t : ℝ) : ℝ :=
+  ∑ ρ ∈ posZerosGt S T, if ρ.im ≤ t then (zetaZeroMult ρ : ℝ) else 0
+
 /-- Positive-imaginary-part nontrivial zeros with `2 < Im(ρ) ≤ T`. -/
 noncomputable def posZerosGtTwo (T : ℝ) : Finset ℂ :=
   (posZeros T).filter (fun ρ => 2 < ρ.im)
@@ -29,15 +37,25 @@ noncomputable def posZerosGtTwo (T : ℝ) : Finset ℂ :=
 noncomputable def zeroCountGtTwo (T t : ℝ) : ℝ :=
   ∑ ρ ∈ posZerosGtTwo T, if ρ.im ≤ t then (zetaZeroMult ρ : ℝ) else 0
 
-lemma zeroCountGtTwo_le_sum {T t : ℝ} (htT : t ≤ T) :
-    zeroCountGtTwo T t ≤ ∑ ρ ∈ posZeros t, (zetaZeroMult ρ : ℝ) := by
-  rw [zeroCountGtTwo, ← Finset.sum_filter]
+private lemma posZerosGtTwo_eq (T : ℝ) : posZerosGtTwo T = posZerosGt 2 T := rfl
+
+private lemma zeroCountGtTwo_eq (T t : ℝ) : zeroCountGtTwo T t = zeroCountGt 2 T t := rfl
+
+private lemma zeroCountGt_le_sum {S T t : ℝ} (htT : t ≤ T) :
+    zeroCountGt S T t ≤ ∑ ρ ∈ posZeros t, (zetaZeroMult ρ : ℝ) := by
+  rw [zeroCountGt, ← Finset.sum_filter]
   refine Finset.sum_le_sum_of_subset_of_nonneg ?_ (fun _ _ _ => Nat.cast_nonneg _)
   intro ρ hρ
-  simp only [posZerosGtTwo, posZeros, Finset.mem_filter] at hρ ⊢
+  simp only [posZerosGt, posZeros, Finset.mem_filter] at hρ ⊢
   rcases hρ with ⟨⟨⟨hmem, hpos⟩, _⟩, hle⟩
   rw [zetaNontrivialZerosUpTo_eq_filter htT, Finset.mem_filter]
   exact ⟨⟨hmem, by rwa [abs_of_pos hpos]⟩, hpos⟩
+
+/-- Upper bound on `zeroCountGtTwo T t` by the total multiplicity sum in `posZeros t`. -/
+lemma zeroCountGtTwo_le_sum {T t : ℝ} (htT : t ≤ T) :
+    zeroCountGtTwo T t ≤ ∑ ρ ∈ posZeros t, (zetaZeroMult ρ : ℝ) := by
+  rw [zeroCountGtTwo_eq]
+  exact zeroCountGt_le_sum htT
 
 private lemma intervalIntegrable_ite_mul (γ : ℝ) {S T : ℝ} (hST : S ≤ T) {k : ℝ → ℝ}
     (hk : ContinuousOn k (Set.Icc S T)) :
@@ -100,37 +118,8 @@ private lemma stieltjes_sum_sub {S T : ℝ} (hST : S ≤ T) (s : Finset ℂ)
     exact (hbase.const_mul (zetaZeroMult ρ : ℝ)).congr (fun t _ => by split_ifs <;> ring)
   have hsum_int : ∫ t in S..T, (∑ ρ ∈ s, if ρ.im ≤ t then (zetaZeroMult ρ : ℝ) else 0) * k t =
       ∑ ρ ∈ s, ∫ t in S..T, (if ρ.im ≤ t then (zetaZeroMult ρ : ℝ) else 0) * k t := by
-    have hsum_aux : ∀ u : Finset ℂ,
-        (∀ ρ ∈ u, IntervalIntegrable
-          (fun t : ℝ => (if ρ.im ≤ t then (zetaZeroMult ρ : ℝ) else 0) * k t) volume S T) →
-        ∫ t in S..T, (∑ ρ ∈ u, if ρ.im ≤ t then (zetaZeroMult ρ : ℝ) else 0) * k t =
-          ∑ ρ ∈ u, ∫ t in S..T, (if ρ.im ≤ t then (zetaZeroMult ρ : ℝ) else 0) * k t := by
-      intro u hu
-      classical
-      induction u using Finset.induction_on with
-      | empty => simp
-      | insert ρ u hρu ih =>
-        have hρ := hu ρ (Finset.mem_insert_self ρ u)
-        have hu' : ∀ σ ∈ u, IntervalIntegrable
-            (fun t : ℝ => (if σ.im ≤ t then (zetaZeroMult σ : ℝ) else 0) * k t) volume S T :=
-          fun σ hσ => hu σ (Finset.mem_insert_of_mem hσ)
-        have hEq : (fun t : ℝ => ∑ σ ∈ u,
-              (if σ.im ≤ t then (zetaZeroMult σ : ℝ) else 0) * k t) =
-            ∑ σ ∈ u, (fun t : ℝ => (if σ.im ≤ t then (zetaZeroMult σ : ℝ) else 0) * k t) := by
-          ext t; simp only [Finset.sum_apply]
-        have hsum_u : IntervalIntegrable
-            (fun t : ℝ => (∑ σ ∈ u, if σ.im ≤ t then (zetaZeroMult σ : ℝ) else 0) * k t) volume S T := by
-          have hI : IntervalIntegrable
-              (fun t : ℝ => ∑ σ ∈ u, (if σ.im ≤ t then (zetaZeroMult σ : ℝ) else 0) * k t) volume S T := by
-            rw [hEq]; exact IntervalIntegrable.sum u hu'
-          exact hI.congr (fun t _ => by rw [Finset.sum_mul])
-        have hcongr' : (fun t : ℝ => (∑ σ ∈ insert ρ u,
-              if σ.im ≤ t then (zetaZeroMult σ : ℝ) else 0) * k t) =
-            (fun t : ℝ => (if ρ.im ≤ t then (zetaZeroMult ρ : ℝ) else 0) * k t +
-              (∑ σ ∈ u, if σ.im ≤ t then (zetaZeroMult σ : ℝ) else 0) * k t) := by
-          ext t; rw [Finset.sum_insert hρu, add_mul]
-        rw [hcongr', intervalIntegral.integral_add hρ hsum_u, Finset.sum_insert hρu, ih hu']
-    exact hsum_aux s hInt_each
+    simp_rw [Finset.sum_mul]
+    exact intervalIntegral.integral_finsetSum hInt_each
   rw [hsum_int]
   refine Finset.sum_congr rfl (fun ρ hρ => ?_)
   have hcongr : ∫ t in S..T, (if ρ.im ≤ t then (zetaZeroMult ρ : ℝ) else 0) * k t =
@@ -139,34 +128,140 @@ private lemma stieltjes_sum_sub {S T : ℝ} (hST : S ≤ T) (s : Finset ℂ)
     refine intervalIntegral.integral_congr (fun t _ => ?_); split_ifs <;> ring
   rw [hcongr, single_zero_stieltjes_gen (hs_gt ρ hρ) (hs_le ρ hρ) hk hF]
 
-lemma sum_inv_gamma_gt_two_eq_stieltjes {T : ℝ} (hT : 2 ≤ T) :
-    ∑ ρ ∈ posZerosGtTwo T, (zetaZeroMult ρ : ℝ) / ρ.im =
-      zeroCountGtTwo T T / T + ∫ t in (2 : ℝ)..T, zeroCountGtTwo T t / t ^ 2 := by
-  have hk : ContinuousOn (fun t : ℝ => (t ^ 2)⁻¹) (Set.Icc 2 T) :=
-    ContinuousOn.inv₀ (continuousOn_id.pow 2) (fun t ht => pow_ne_zero 2 (by linarith [ht.1]))
-  have hF : ∀ t ∈ Set.Icc (2 : ℝ) T, HasDerivAt (fun u : ℝ => -u⁻¹) (t ^ 2)⁻¹ t := by
-    intro t ht; refine (hasDerivAt_inv (by linarith [ht.1])).neg.congr_deriv ?_; ring
-  have hst := stieltjes_sum_sub hT (posZerosGtTwo T)
+/-- Shared `IntervalIntegrable` helper for `zeroCountGt S T t * k t` when `k` is continuous on `[S, T]`. -/
+private lemma intervalIntegrable_zeroCountGt_mul {S T : ℝ} (hST : S ≤ T) {k : ℝ → ℝ}
+    (hk : ContinuousOn k (Set.Icc S T)) :
+    IntervalIntegrable (fun t : ℝ => zeroCountGt S T t * k t) volume S T := by
+  have h_each : ∀ ρ ∈ posZerosGt S T,
+      IntervalIntegrable (fun t : ℝ => (if ρ.im ≤ t then (zetaZeroMult ρ : ℝ) else 0) * k t)
+        volume S T := by
+    intro ρ _
+    exact ((intervalIntegrable_ite_mul ρ.im hST hk).const_mul (zetaZeroMult ρ : ℝ)).congr
+      (fun t _ => by split_ifs <;> ring)
+  exact (IntervalIntegrable.sum (posZerosGt S T) h_each).congr (fun t _ => by
+    simp only [Finset.sum_apply, zeroCountGt, Finset.sum_mul])
+
+/-- Shared Stieltjes partial summation identity for `∑_{S < Im(ρ) ≤ T} m(ρ) / Im(ρ)^p` (`p ≥ 1`). -/
+private lemma sum_inv_gamma_pow_gt_eq_stieltjes {S T : ℝ} (hS : 0 < S) (hST : S ≤ T)
+    (p : ℕ) (hp : 1 ≤ p) :
+    ∑ ρ ∈ posZerosGt S T, (zetaZeroMult ρ : ℝ) / ρ.im ^ p =
+      zeroCountGt S T T / T ^ p +
+        ∫ t in S..T, zeroCountGt S T t * ((p : ℝ) * (t ^ (p + 1))⁻¹) := by
+  have hk : ContinuousOn (fun t : ℝ => (p : ℝ) * (t ^ (p + 1))⁻¹) (Set.Icc S T) :=
+    ContinuousOn.const_mul (ContinuousOn.inv₀ (continuousOn_id.pow (p + 1))
+      (fun t ht => pow_ne_zero (p + 1) (ne_of_gt (lt_of_lt_of_le hS ht.1)))) (p : ℝ)
+  have hF : ∀ t ∈ Set.Icc S T, HasDerivAt (fun u : ℝ => -(u ^ p)⁻¹)
+      ((p : ℝ) * (t ^ (p + 1))⁻¹) t := by
+    intro t ht
+    have ht0 : t ≠ 0 := ne_of_gt (lt_of_lt_of_le hS ht.1)
+    refine (((hasDerivAt_pow p t).inv (pow_ne_zero p ht0)).neg).congr_deriv ?_
+    have hp_eq : t ^ p = t ^ (p - 1) * t := by
+      conv_lhs => rw [← Nat.sub_add_cancel hp, pow_succ]
+    have hp1_eq : t ^ (p + 1) = t ^ (p - 1) * t ^ 2 := by
+      conv_lhs => rw [show p + 1 = p - 1 + 2 by omega, pow_add]
+    rw [hp_eq, hp1_eq]
+    have hp_ne : t ^ (p - 1) ≠ 0 := pow_ne_zero (p - 1) ht0
+    field_simp [ht0, hp_ne]
+    ring
+  have hst := stieltjes_sum_sub hST (posZerosGt S T)
     (fun ρ hρ => (Finset.mem_filter.1 hρ).2)
     (fun ρ hρ => by
       have h1 := (zetaNontrivialZerosUpTo_spec (Finset.mem_filter.1 (Finset.mem_filter.1 hρ).1).1).2.2.2.2.2.2
       rwa [abs_of_pos (Finset.mem_filter.1 (Finset.mem_filter.1 hρ).1).2] at h1) hk hF
-  have hcount : zeroCountGtTwo T T / T = ∑ ρ ∈ posZerosGtTwo T, (zetaZeroMult ρ : ℝ) / T := by
-    rw [zeroCountGtTwo, Finset.sum_div]
+  have hcount : zeroCountGt S T T / T ^ p = ∑ ρ ∈ posZerosGt S T, (zetaZeroMult ρ : ℝ) / T ^ p := by
+    rw [zeroCountGt, Finset.sum_div]
     refine Finset.sum_congr rfl (fun ρ hρ => ?_)
     have hleT : ρ.im ≤ T := by
       have h1 := (zetaNontrivialZerosUpTo_spec (Finset.mem_filter.1 (Finset.mem_filter.1 hρ).1).1).2.2.2.2.2.2
       rwa [abs_of_pos (Finset.mem_filter.1 (Finset.mem_filter.1 hρ).1).2] at h1
     simp [hleT]
-  have hint_eq : ∫ t in (2 : ℝ)..T, zeroCountGtTwo T t / t ^ 2 =
-      ∫ t in (2 : ℝ)..T, (∑ ρ ∈ posZerosGtTwo T, if ρ.im ≤ t then (zetaZeroMult ρ : ℝ) else 0) * (t ^ 2)⁻¹ :=
-    intervalIntegral.integral_congr (fun t _ => by simp only [zeroCountGtTwo, div_eq_mul_inv])
-  rw [hint_eq, ← hst, hcount]
-  calc ∑ ρ ∈ posZerosGtTwo T, (zetaZeroMult ρ : ℝ) / ρ.im
-      = ∑ ρ ∈ posZerosGtTwo T, (zetaZeroMult ρ : ℝ) / T +
-          ∑ ρ ∈ posZerosGtTwo T, (zetaZeroMult ρ : ℝ) * (-T⁻¹ - -(ρ.im)⁻¹) := by
+  rw [hcount]
+  unfold zeroCountGt
+  rw [← hst]
+  calc ∑ ρ ∈ posZerosGt S T, (zetaZeroMult ρ : ℝ) / ρ.im ^ p
+      = ∑ ρ ∈ posZerosGt S T, (zetaZeroMult ρ : ℝ) / T ^ p +
+          ∑ ρ ∈ posZerosGt S T, (zetaZeroMult ρ : ℝ) * (-(T ^ p)⁻¹ - -(ρ.im ^ p)⁻¹) := by
         rw [← Finset.sum_add_distrib]
         refine Finset.sum_congr rfl (fun ρ _ => ?_); ring
+
+/-- Shared monotonicity bound for Stieltjes integrals of `zeroCountGt S T t * k t` against an upper bound `rhs`. -/
+private lemma zeroCountGt_stieltjes_integral_le {A S T : ℝ} (hS : 2 ≤ S) (hST : S ≤ T)
+    (hcount : ∀ t : ℝ, 2 ≤ t → ∑ ρ ∈ posZeros t, (zetaZeroMult ρ : ℝ) ≤ A * t * Real.log t)
+    {k rhs : ℝ → ℝ} (hk_cont : ContinuousOn k (Set.Icc S T))
+    (hk_nonneg : ∀ t ∈ Set.Icc S T, 0 ≤ k t)
+    (hrhs_int : IntervalIntegrable rhs volume S T)
+    (hrhs_ge : ∀ t ∈ Set.Icc S T, A * t * Real.log t * k t ≤ rhs t) :
+    ∫ t in S..T, zeroCountGt S T t * k t ≤ ∫ t in S..T, rhs t := by
+  refine intervalIntegral.integral_mono_on hST (intervalIntegrable_zeroCountGt_mul hST hk_cont)
+    hrhs_int (fun t ht => ?_)
+  have hc : zeroCountGt S T t ≤ A * t * Real.log t :=
+    le_trans (zeroCountGt_le_sum ht.2) (hcount t (le_trans hS ht.1))
+  exact le_trans (mul_le_mul_of_nonneg_right hc (hk_nonneg t ht)) (hrhs_ge t ht)
+
+/-- Conjugate symmetry reduction for even-in-`Im(ρ)` sums over nontrivial zeros up to height `T`. -/
+private lemma sum_zetaZeroMult_even_filter {T : ℝ} (P : ℝ → Prop) [DecidablePred P]
+    (f : ℝ → ℝ) (hf_even : ∀ x : ℝ, f (-x) = f x) :
+    ∑ ρ ∈ (zetaNontrivialZerosUpTo T).filter (fun ρ => P |ρ.im|), (zetaZeroMult ρ : ℝ) * f ρ.im =
+      2 * ∑ ρ ∈ (posZeros T).filter (fun ρ => P ρ.im), (zetaZeroMult ρ : ℝ) * f ρ.im := by
+  let posFilter := (zetaNontrivialZerosUpTo T).filter (fun ρ => P |ρ.im| ∧ 0 < ρ.im)
+  let negFilter := (zetaNontrivialZerosUpTo T).filter (fun ρ => P |ρ.im| ∧ ρ.im < 0)
+  have hsplit : (zetaNontrivialZerosUpTo T).filter (fun ρ => P |ρ.im|) = posFilter ∪ negFilter := by
+    ext ρ
+    simp only [posFilter, negFilter, Finset.mem_union, Finset.mem_filter]
+    constructor
+    · rintro ⟨hmem, hP⟩
+      have hne0 : ρ.im ≠ 0 := (zetaNontrivialZerosUpTo_spec hmem).2.2.2.2.2.1
+      rcases lt_or_gt_of_ne hne0 with hlt | hgt
+      · exact Or.inr ⟨hmem, hP, hlt⟩
+      · exact Or.inl ⟨hmem, hP, hgt⟩
+    · rintro (⟨hmem, hP, _⟩ | ⟨hmem, hP, _⟩) <;> exact ⟨hmem, hP⟩
+  have hdisj : Disjoint posFilter negFilter := by
+    rw [Finset.disjoint_left]
+    intro ρ h1 h2
+    have hp := (Finset.mem_filter.1 h1).2.2
+    have hn := (Finset.mem_filter.1 h2).2.2
+    linarith
+  have hpos_eq : posFilter = (posZeros T).filter (fun ρ => P ρ.im) := by
+    ext ρ
+    simp only [posFilter, posZeros, Finset.mem_filter]
+    constructor
+    · rintro ⟨hmem, hP, hpos⟩
+      rw [abs_of_pos hpos] at hP
+      exact ⟨⟨hmem, hpos⟩, hP⟩
+    · rintro ⟨⟨hmem, hpos⟩, hP⟩
+      exact ⟨hmem, by rwa [abs_of_pos hpos], hP⟩
+  have hneg_eq : ∑ ρ ∈ negFilter, (zetaZeroMult ρ : ℝ) * f ρ.im =
+      ∑ ρ ∈ (posZeros T).filter (fun ρ => P ρ.im), (zetaZeroMult ρ : ℝ) * f ρ.im := by
+    refine Finset.sum_bij (fun ρ _ => starRingEnd ℂ ρ) ?_ ?_ ?_ ?_
+    · intro ρ hρ
+      rcases Finset.mem_filter.1 hρ with ⟨hmem, hP, him⟩
+      simp only [posZeros, Finset.mem_filter]
+      have him_pos : 0 < (starRingEnd ℂ ρ).im := by simpa using him
+      have hP' : P (starRingEnd ℂ ρ).im := by
+        simpa [abs_of_neg him] using hP
+      exact ⟨⟨(zetaNontrivialZerosUpTo_conj hmem).1, him_pos⟩, hP'⟩
+    · intro ρ₁ _ ρ₂ _ h
+      exact (starRingEnd ℂ).injective h
+    · intro ρ hρ
+      simp only [posZeros, Finset.mem_filter] at hρ
+      rcases hρ with ⟨⟨hmem, hpos⟩, hP⟩
+      refine ⟨starRingEnd ℂ ρ, ?_, by simp⟩
+      simp only [negFilter, Finset.mem_filter]
+      exact ⟨(zetaNontrivialZerosUpTo_conj hmem).1, by simpa [abs_of_pos hpos], by simpa using hpos⟩
+    · intro ρ hρ
+      have hmem := (Finset.mem_filter.1 hρ).1
+      have hconj_m := (zetaNontrivialZerosUpTo_conj hmem).2
+      have hconj_im : (starRingEnd ℂ ρ).im = -ρ.im := by simp
+      rw [hconj_m, hconj_im, hf_even]
+  rw [hsplit, Finset.sum_union hdisj, hpos_eq, hneg_eq, two_mul]
+
+/-- Abel/Stieltjes summation identity expressing `∑_{2 < Im(ρ) ≤ T} m(ρ) / Im(ρ)` as a boundary term plus an integral of `zeroCountGtTwo`. -/
+lemma sum_inv_gamma_gt_two_eq_stieltjes {T : ℝ} (hT : 2 ≤ T) :
+    ∑ ρ ∈ posZerosGtTwo T, (zetaZeroMult ρ : ℝ) / ρ.im =
+      zeroCountGtTwo T T / T + ∫ t in (2 : ℝ)..T, zeroCountGtTwo T t / t ^ 2 := by
+  rw [posZerosGtTwo_eq, zeroCountGtTwo_eq]
+  simpa [pow_one, one_mul, div_eq_mul_inv] using
+    sum_inv_gamma_pow_gt_eq_stieltjes (by norm_num : (0 : ℝ) < 2) hT 1 le_rfl
 
 private lemma integral_log_div_id {T : ℝ} (hT : 2 ≤ T) :
     ∫ t in (2 : ℝ)..T, Real.log t / t = ((Real.log T) ^ 2 - (Real.log 2) ^ 2) / 2 := by
@@ -247,18 +342,6 @@ lemma sum_inv_gamma_bound :
       _ ≤ (A / Real.log 2) * (Real.log T * Real.log T) := by
           exact mul_le_mul_of_nonneg_left (mul_le_mul_of_nonneg_right hlogT hlogT_nonneg) (by positivity)
       _ = (A / Real.log 2) * (Real.log T) ^ 2 := by ring
-  have hInt_lhs : IntervalIntegrable (fun t : ℝ => zeroCountGtTwo T t / t ^ 2) volume 2 T := by
-    have h_each : ∀ ρ ∈ posZerosGtTwo T,
-        IntervalIntegrable (fun t : ℝ => (if ρ.im ≤ t then (zetaZeroMult ρ : ℝ) else 0) / t ^ 2)
-          volume 2 T := by
-      intro ρ _
-      have hk : ContinuousOn (fun t : ℝ => (t ^ 2)⁻¹) (Set.Icc 2 T) :=
-        ContinuousOn.inv₀ (continuousOn_id.pow 2) (fun t ht => pow_ne_zero 2 (by linarith [ht.1]))
-      exact ((intervalIntegrable_ite_mul ρ.im hT hk).const_mul (zetaZeroMult ρ : ℝ)).congr
-        (fun t _ => by split_ifs <;> ring)
-    have hsum := IntervalIntegrable.sum (posZerosGtTwo T) h_each
-    refine hsum.congr (fun t _ => ?_)
-    simp only [Finset.sum_apply, zeroCountGtTwo, Finset.sum_div]
   have hInt_rhs : IntervalIntegrable (fun t : ℝ => A * (Real.log t / t)) volume 2 T := by
     have hcont : ContinuousOn (fun t : ℝ => A * (Real.log t / t)) (Set.uIcc 2 T) := by
       rw [Set.uIcc_of_le hT]
@@ -267,17 +350,21 @@ lemma sum_inv_gamma_bound :
         continuousOn_id (fun t ht => ne_of_gt (by linarith [ht.1]))
     exact hcont.intervalIntegrable
   have hterm2 : ∫ t in (2 : ℝ)..T, zeroCountGtTwo T t / t ^ 2 ≤ (A / 2) * (Real.log T) ^ 2 := by
-    calc ∫ t in (2 : ℝ)..T, zeroCountGtTwo T t / t ^ 2
-        ≤ ∫ t in (2 : ℝ)..T, A * (Real.log t / t) := by
-          refine intervalIntegral.integral_mono_on hT hInt_lhs hInt_rhs (fun t ht => ?_)
-          have ht2 : 2 ≤ t := ht.1
-          have htT : t ≤ T := ht.2
-          have ht_pos : 0 < t := by linarith
-          rw [div_le_iff₀ (pow_pos ht_pos 2)]
-          calc zeroCountGtTwo T t
-              ≤ ∑ ρ ∈ posZeros t, (zetaZeroMult ρ : ℝ) := zeroCountGtTwo_le_sum htT
-            _ ≤ A * t * Real.log t := hcount t ht2
-            _ = A * (Real.log t / t) * t ^ 2 := by field_simp [ne_of_gt ht_pos]
+    have hk : ContinuousOn (fun t : ℝ => (t ^ 2)⁻¹) (Set.Icc 2 T) :=
+      ContinuousOn.inv₀ (continuousOn_id.pow 2) (fun t ht => pow_ne_zero 2 (by linarith [ht.1]))
+    have hint_eq : ∫ t in (2 : ℝ)..T, zeroCountGtTwo T t / t ^ 2 =
+        ∫ t in (2 : ℝ)..T, zeroCountGt 2 T t * (t ^ 2)⁻¹ :=
+      intervalIntegral.integral_congr (fun t _ => by rw [zeroCountGtTwo_eq, div_eq_mul_inv])
+    have h_mono : ∫ t in (2 : ℝ)..T, zeroCountGt 2 T t * (t ^ 2)⁻¹ ≤
+        ∫ t in (2 : ℝ)..T, A * (Real.log t / t) :=
+      zeroCountGt_stieltjes_integral_le le_rfl hT hcount hk
+        (fun t _ => inv_nonneg.2 (sq_nonneg t)) hInt_rhs (fun t ht => by
+          have ht_pos : 0 < t := by linarith [ht.1]
+          rw [show A * (Real.log t / t) = A * t * Real.log t * (t ^ 2)⁻¹ by
+            field_simp [ht_pos.ne']])
+    rw [hint_eq]
+    calc ∫ t in (2 : ℝ)..T, zeroCountGt 2 T t * (t ^ 2)⁻¹
+        ≤ ∫ t in (2 : ℝ)..T, A * (Real.log t / t) := h_mono
       _ = A * (((Real.log T) ^ 2 - (Real.log 2) ^ 2) / 2) := by
           rw [intervalIntegral.integral_const_mul, integral_log_div_id hT]
       _ ≤ (A / 2) * (Real.log T) ^ 2 := by
@@ -307,104 +394,25 @@ lemma sum_abs_inv_gamma_bound :
       ∑ ρ ∈ zetaNontrivialZerosUpTo T, (zetaZeroMult ρ : ℝ) / |ρ.im| ≤ B * (Real.log T) ^ 2 := by
   rcases sum_inv_gamma_bound with ⟨B, hB, hB_bound⟩
   refine ⟨2 * B, by positivity, fun T hT => ?_⟩
-  let negZeros : Finset ℂ := (zetaNontrivialZerosUpTo T).filter (fun ρ => ρ.im < 0)
-  have hsplit : zetaNontrivialZerosUpTo T = posZeros T ∪ negZeros := by
-    ext ρ
-    simp only [posZeros, negZeros, Finset.mem_union, Finset.mem_filter]
-    constructor
-    · intro hmem
-      have hne0 : ρ.im ≠ 0 := (zetaNontrivialZerosUpTo_spec hmem).2.2.2.2.2.1
-      rcases lt_or_gt_of_ne hne0 with hlt | hgt
-      · exact Or.inr ⟨hmem, hlt⟩
-      · exact Or.inl ⟨hmem, hgt⟩
-    · rintro (⟨hmem, _⟩ | ⟨hmem, _⟩) <;> exact hmem
-  have hdisj : Disjoint (posZeros T) negZeros := by
-    rw [Finset.disjoint_left]
-    intro ρ h1 h2
-    have hp := (Finset.mem_filter.1 h1).2
-    have hn := (Finset.mem_filter.1 h2).2
-    linarith
-  have hpos_eq : ∑ ρ ∈ posZeros T, (zetaZeroMult ρ : ℝ) / |ρ.im| =
+  have heven := sum_zetaZeroMult_even_filter (T := T) (fun _ => True) (fun x => |x|⁻¹)
+    (fun x => by simp)
+  have hlhs : ∑ ρ ∈ zetaNontrivialZerosUpTo T, (zetaZeroMult ρ : ℝ) / |ρ.im| =
+      ∑ ρ ∈ (zetaNontrivialZerosUpTo T).filter (fun _ => True),
+        (zetaZeroMult ρ : ℝ) * |ρ.im|⁻¹ :=
+    Finset.sum_congr (by ext; simp) (fun _ _ => div_eq_mul_inv _ _)
+  have hrhs : ∑ ρ ∈ (posZeros T).filter (fun _ => True), (zetaZeroMult ρ : ℝ) * |ρ.im|⁻¹ =
       ∑ ρ ∈ posZeros T, (zetaZeroMult ρ : ℝ) / ρ.im := by
-    refine Finset.sum_congr rfl (fun ρ hρ => ?_)
-    have hp : 0 < ρ.im := (Finset.mem_filter.1 hρ).2
-    rw [abs_of_pos hp]
-  have hneg_eq : ∑ ρ ∈ negZeros, (zetaZeroMult ρ : ℝ) / |ρ.im| =
-      ∑ ρ ∈ posZeros T, (zetaZeroMult ρ : ℝ) / ρ.im := by
-    refine Finset.sum_bij (fun ρ _ => starRingEnd ℂ ρ) ?_ ?_ ?_ ?_
-    · intro ρ hρ
-      have hmem := (Finset.mem_filter.1 hρ).1
-      have him := (Finset.mem_filter.1 hρ).2
-      simp only [posZeros, Finset.mem_filter]
-      exact ⟨(zetaNontrivialZerosUpTo_conj hmem).1, by simpa using him⟩
-    · intro ρ₁ _ ρ₂ _ h
-      exact (starRingEnd ℂ).injective h
-    · intro ρ hρ
-      have hmem := (Finset.mem_filter.1 hρ).1
-      have him := (Finset.mem_filter.1 hρ).2
-      refine ⟨starRingEnd ℂ ρ, ?_, by simp⟩
-      simp only [negZeros, Finset.mem_filter]
-      exact ⟨(zetaNontrivialZerosUpTo_conj hmem).1, by simpa using him⟩
-    · intro ρ hρ
-      have hmem := (Finset.mem_filter.1 hρ).1
-      have hconj_m := (zetaNontrivialZerosUpTo_conj hmem).2
-      have him_neg : ρ.im < 0 := (Finset.mem_filter.1 hρ).2
-      have hconj_im : (starRingEnd ℂ ρ).im = -ρ.im := by simp
-      rw [hconj_m, hconj_im, abs_of_neg him_neg]
-  rw [hsplit, Finset.sum_union hdisj, hpos_eq, hneg_eq]
+    refine Finset.sum_congr (by ext; simp) (fun ρ hρ => ?_)
+    have hpos : 0 < ρ.im := (Finset.mem_filter.1 (by simpa using hρ)).2
+    rw [abs_of_pos hpos, div_eq_mul_inv]
+  rw [hlhs, heven, hrhs]
   have h1 := hB_bound T hT
   linarith
-
-/-- Positive-imaginary-part nontrivial zeros with `S < Im(ρ) ≤ T`. -/
-noncomputable def posZerosGt (S T : ℝ) : Finset ℂ :=
-  (posZeros T).filter (fun ρ => S < ρ.im)
-
-/-- Zero-counting step function `N_{>S}(t)` over `posZerosGt S T`. -/
-noncomputable def zeroCountGt (S T t : ℝ) : ℝ :=
-  ∑ ρ ∈ posZerosGt S T, if ρ.im ≤ t then (zetaZeroMult ρ : ℝ) else 0
-
-private lemma zeroCountGt_le_sum {S T t : ℝ} (htT : t ≤ T) :
-    zeroCountGt S T t ≤ ∑ ρ ∈ posZeros t, (zetaZeroMult ρ : ℝ) := by
-  rw [zeroCountGt, ← Finset.sum_filter]
-  refine Finset.sum_le_sum_of_subset_of_nonneg ?_ (fun _ _ _ => Nat.cast_nonneg _)
-  intro ρ hρ
-  simp only [posZerosGt, posZeros, Finset.mem_filter] at hρ ⊢
-  rcases hρ with ⟨⟨⟨hmem, hpos⟩, _⟩, hle⟩
-  rw [zetaNontrivialZerosUpTo_eq_filter htT, Finset.mem_filter]
-  exact ⟨⟨hmem, by rwa [abs_of_pos hpos]⟩, hpos⟩
 
 private lemma sum_inv_gamma_sq_gt_eq_stieltjes {S T : ℝ} (hS : 0 < S) (hST : S ≤ T) :
     ∑ ρ ∈ posZerosGt S T, (zetaZeroMult ρ : ℝ) / ρ.im ^ 2 =
       zeroCountGt S T T / T ^ 2 + ∫ t in S..T, zeroCountGt S T t * (2 * (t ^ 3)⁻¹) := by
-  have hk : ContinuousOn (fun t : ℝ => 2 * (t ^ 3)⁻¹) (Set.Icc S T) :=
-    ContinuousOn.const_mul (ContinuousOn.inv₀ (continuousOn_id.pow 3)
-      (fun t ht => pow_ne_zero 3 (ne_of_gt (by dsimp; linarith [ht.1])))) 2
-  have hF : ∀ t ∈ Set.Icc S T, HasDerivAt (fun u : ℝ => -(u ^ 2)⁻¹) (2 * (t ^ 3)⁻¹) t := by
-    intro t ht
-    have ht0 : t ≠ 0 := by linarith [ht.1]
-    refine (((hasDerivAt_pow 2 t).inv (pow_ne_zero 2 ht0)).neg).congr_deriv ?_
-    have : ((2 : ℕ) : ℝ) * t ^ (2 - 1) = 2 * t := by norm_num
-    rw [this]; field_simp [ht0]
-  have hst := stieltjes_sum_sub hST (posZerosGt S T)
-    (fun ρ hρ => (Finset.mem_filter.1 hρ).2)
-    (fun ρ hρ => by
-      have h1 := (zetaNontrivialZerosUpTo_spec (Finset.mem_filter.1 (Finset.mem_filter.1 hρ).1).1).2.2.2.2.2.2
-      rwa [abs_of_pos (Finset.mem_filter.1 (Finset.mem_filter.1 hρ).1).2] at h1) hk hF
-  have hcount : zeroCountGt S T T / T ^ 2 = ∑ ρ ∈ posZerosGt S T, (zetaZeroMult ρ : ℝ) / T ^ 2 := by
-    rw [zeroCountGt, Finset.sum_div]
-    refine Finset.sum_congr rfl (fun ρ hρ => ?_)
-    have hleT : ρ.im ≤ T := by
-      have h1 := (zetaNontrivialZerosUpTo_spec (Finset.mem_filter.1 (Finset.mem_filter.1 hρ).1).1).2.2.2.2.2.2
-      rwa [abs_of_pos (Finset.mem_filter.1 (Finset.mem_filter.1 hρ).1).2] at h1
-    simp [hleT]
-  rw [hcount]
-  unfold zeroCountGt
-  rw [← hst]
-  calc ∑ ρ ∈ posZerosGt S T, (zetaZeroMult ρ : ℝ) / ρ.im ^ 2
-      = ∑ ρ ∈ posZerosGt S T, (zetaZeroMult ρ : ℝ) / T ^ 2 +
-          ∑ ρ ∈ posZerosGt S T, (zetaZeroMult ρ : ℝ) * (-(T ^ 2)⁻¹ - -(ρ.im ^ 2)⁻¹) := by
-        rw [← Finset.sum_add_distrib]
-        refine Finset.sum_congr rfl (fun ρ _ => ?_); ring
+  simpa using sum_inv_gamma_pow_gt_eq_stieltjes hS hST 2 (by norm_num)
 
 private lemma integral_log_div_sq {S T : ℝ} (hS : 0 < S) (hST : S ≤ T) :
     ∫ t in S..T, Real.log t / t ^ 2 = (Real.log S + 1) / S - (Real.log T + 1) / T := by
@@ -479,19 +487,6 @@ lemma sum_inv_gamma_sq_gt_bound :
         _ = (2 * A / S) * 1 := (mul_one _).symm
         _ ≤ (2 * A / S) * (Real.log S / Real.log 2) := mul_le_mul_of_nonneg_left h1_le (by positivity)
         _ = (2 * A / Real.log 2) * Real.log S / S := by ring
-    have hInt_lhs : IntervalIntegrable (fun t : ℝ => zeroCountGt S T t * (2 * (t ^ 3)⁻¹)) volume S T := by
-      have h_each : ∀ ρ ∈ posZerosGt S T,
-          IntervalIntegrable (fun t : ℝ => (if ρ.im ≤ t then (zetaZeroMult ρ : ℝ) else 0) * (2 * (t ^ 3)⁻¹))
-            volume S T := by
-        intro ρ _
-        have hk : ContinuousOn (fun t : ℝ => 2 * (t ^ 3)⁻¹) (Set.Icc S T) :=
-          ContinuousOn.const_mul (ContinuousOn.inv₀ (continuousOn_id.pow 3)
-            (fun t ht => pow_ne_zero 3 (ne_of_gt (by dsimp; linarith [ht.1])))) 2
-        exact ((intervalIntegrable_ite_mul ρ.im hST hk).const_mul (zetaZeroMult ρ : ℝ)).congr
-          (fun t _ => by split_ifs <;> ring)
-      have hsum := IntervalIntegrable.sum (posZerosGt S T) h_each
-      refine hsum.congr (fun t _ => ?_)
-      simp only [Finset.sum_apply, zeroCountGt, Finset.sum_mul]
     have hInt_rhs : IntervalIntegrable (fun t : ℝ => (2 * A) * (Real.log t / t ^ 2)) volume S T := by
       have hcont : ContinuousOn (fun t : ℝ => (2 * A) * (Real.log t / t ^ 2)) (Set.uIcc S T) := by
         rw [Set.uIcc_of_le hST]
@@ -501,19 +496,16 @@ lemma sum_inv_gamma_sq_gt_bound :
       exact hcont.intervalIntegrable
     have hterm2 : ∫ t in S..T, zeroCountGt S T t * (2 * (t ^ 3)⁻¹) ≤
         (2 * A * (1 + 1 / Real.log 2)) * Real.log S / S := by
+      have hk : ContinuousOn (fun t : ℝ => 2 * (t ^ 3)⁻¹) (Set.Icc S T) :=
+        ContinuousOn.const_mul (ContinuousOn.inv₀ (continuousOn_id.pow 3)
+          (fun t ht => pow_ne_zero 3 (ne_of_gt (lt_of_lt_of_le hS_pos ht.1)))) 2
       have h_mono : ∫ t in S..T, zeroCountGt S T t * (2 * (t ^ 3)⁻¹) ≤
-          ∫ t in S..T, (2 * A) * (Real.log t / t ^ 2) := by
-        refine intervalIntegral.integral_mono_on hST hInt_lhs hInt_rhs (fun t ht => ?_)
-        have htS : S ≤ t := ht.1
-        have htT : t ≤ T := ht.2
-        have ht2 : 2 ≤ t := le_trans hS htS
-        have ht_pos : 0 < t := by linarith
-        have hc : zeroCountGt S T t ≤ A * t * Real.log t :=
-          le_trans (zeroCountGt_le_sum htT) (hcount t ht2)
-        calc zeroCountGt S T t * (2 * (t ^ 3)⁻¹)
-            ≤ (A * t * Real.log t) * (2 * (t ^ 3)⁻¹) :=
-              mul_le_mul_of_nonneg_right hc (by positivity)
-          _ = (2 * A) * (Real.log t / t ^ 2) := by field_simp [ht_pos.ne']
+          ∫ t in S..T, (2 * A) * (Real.log t / t ^ 2) :=
+        zeroCountGt_stieltjes_integral_le hS hST hcount hk
+          (fun t ht => by have := lt_of_lt_of_le hS_pos ht.1; positivity) hInt_rhs (fun t ht => by
+            have ht_pos : 0 < t := lt_of_lt_of_le hS_pos ht.1
+            rw [show (2 * A) * (Real.log t / t ^ 2) = A * t * Real.log t * (2 * (t ^ 3)⁻¹) by
+              field_simp [ht_pos.ne']])
       have h_int_eq : ∫ t in S..T, (2 * A) * (Real.log t / t ^ 2) =
           (2 * A) * ((Real.log S + 1) / S - (Real.log T + 1) / T) := by
         rw [intervalIntegral.integral_const_mul, integral_log_div_sq hS_pos hST]
@@ -530,61 +522,20 @@ lemma sum_inv_gamma_sq_gt_bound :
         ≤ (2 * A / Real.log 2) * Real.log S / S +
             (2 * A * (1 + 1 / Real.log 2)) * Real.log S / S := add_le_add hterm1 hterm2
       _ = D₁ * Real.log S / S := by dsimp [D₁]; ring
-  let posFilter := (zetaNontrivialZerosUpTo T).filter (fun ρ => S < |ρ.im| ∧ 0 < ρ.im)
-  let negFilter := (zetaNontrivialZerosUpTo T).filter (fun ρ => S < |ρ.im| ∧ ρ.im < 0)
-  have hsplit : (zetaNontrivialZerosUpTo T).filter (fun ρ => S < |ρ.im|) = posFilter ∪ negFilter := by
-    ext ρ
-    simp only [posFilter, negFilter, Finset.mem_union, Finset.mem_filter]
-    constructor
-    · rintro ⟨hmem, habs⟩
-      have hne0 : ρ.im ≠ 0 := (zetaNontrivialZerosUpTo_spec hmem).2.2.2.2.2.1
-      rcases lt_or_gt_of_ne hne0 with hlt | hgt
-      · exact Or.inr ⟨hmem, habs, hlt⟩
-      · exact Or.inl ⟨hmem, habs, hgt⟩
-    · rintro (⟨hmem, habs, _⟩ | ⟨hmem, habs, _⟩) <;> exact ⟨hmem, habs⟩
-  have hdisj : Disjoint posFilter negFilter := by
-    rw [Finset.disjoint_left]
-    intro ρ h1 h2
-    have hp := (Finset.mem_filter.1 h1).2.2
-    have hn := (Finset.mem_filter.1 h2).2.2
-    linarith
-  have hpos_eq : posFilter = posZerosGt S T := by
-    ext ρ
-    simp only [posFilter, posZerosGt, posZeros, Finset.mem_filter]
-    constructor
-    · rintro ⟨hmem, habs, hpos⟩
-      rw [abs_of_pos hpos] at habs
-      exact ⟨⟨hmem, hpos⟩, habs⟩
-    · rintro ⟨⟨hmem, hpos⟩, hgt⟩
-      exact ⟨hmem, by rwa [abs_of_pos hpos], hpos⟩
-  have hneg_eq : ∑ ρ ∈ negFilter, (zetaZeroMult ρ : ℝ) / (ρ.im) ^ 2 =
-      ∑ ρ ∈ posZerosGt S T, (zetaZeroMult ρ : ℝ) / (ρ.im) ^ 2 := by
-    refine Finset.sum_bij (fun ρ _ => starRingEnd ℂ ρ) ?_ ?_ ?_ ?_
-    · intro ρ hρ
-      rcases Finset.mem_filter.1 hρ with ⟨hmem, habs, him⟩
-      simp only [posZerosGt, posZeros, Finset.mem_filter]
-      have him_pos : 0 < (starRingEnd ℂ ρ).im := by simpa using him
-      have habs' : S < (starRingEnd ℂ ρ).im := by
-        simpa [abs_of_neg him] using habs
-      exact ⟨⟨(zetaNontrivialZerosUpTo_conj hmem).1, him_pos⟩, habs'⟩
-    · intro ρ₁ _ ρ₂ _ h
-      exact (starRingEnd ℂ).injective h
-    · intro ρ hρ
-      simp only [posZerosGt, posZeros, Finset.mem_filter] at hρ
-      rcases hρ with ⟨⟨hmem, hpos⟩, hgt⟩
-      refine ⟨starRingEnd ℂ ρ, ?_, by simp⟩
-      simp only [negFilter, Finset.mem_filter]
-      exact ⟨(zetaNontrivialZerosUpTo_conj hmem).1, by simpa [abs_of_pos hpos], by simpa using hpos⟩
-    · intro ρ hρ
-      have hmem := (Finset.mem_filter.1 hρ).1
-      have hconj_m := (zetaNontrivialZerosUpTo_conj hmem).2
-      have hconj_im : (starRingEnd ℂ ρ).im = -ρ.im := by simp
-      rw [hconj_m, hconj_im, neg_sq]
-  rw [hsplit, Finset.sum_union hdisj, hpos_eq, hneg_eq]
-  calc (∑ ρ ∈ posZerosGt S T, (zetaZeroMult ρ : ℝ) / ρ.im ^ 2) +
-        (∑ ρ ∈ posZerosGt S T, (zetaZeroMult ρ : ℝ) / ρ.im ^ 2)
-      = 2 * ∑ ρ ∈ posZerosGt S T, (zetaZeroMult ρ : ℝ) / ρ.im ^ 2 := (two_mul _).symm
-    _ ≤ 2 * (D₁ * Real.log S / S) := by gcongr
+  have heven := sum_zetaZeroMult_even_filter (T := T) (fun x => S < x) (fun x => (x ^ 2)⁻¹)
+    (fun x => by simp)
+  have hlhs : ∑ ρ ∈ (zetaNontrivialZerosUpTo T).filter (fun ρ => S < |ρ.im|),
+        (zetaZeroMult ρ : ℝ) / (ρ.im) ^ 2 =
+      ∑ ρ ∈ (zetaNontrivialZerosUpTo T).filter (fun ρ => S < |ρ.im|),
+        (zetaZeroMult ρ : ℝ) * (ρ.im ^ 2)⁻¹ :=
+    Finset.sum_congr (by ext; simp) (fun _ _ => div_eq_mul_inv _ _)
+  have hrhs : ∑ ρ ∈ (posZeros T).filter (fun ρ => S < ρ.im),
+        (zetaZeroMult ρ : ℝ) * (ρ.im ^ 2)⁻¹ =
+      ∑ ρ ∈ posZerosGt S T, (zetaZeroMult ρ : ℝ) / ρ.im ^ 2 :=
+    Finset.sum_congr (by ext; simp [posZerosGt]) (fun _ _ => (div_eq_mul_inv _ _).symm)
+  rw [hlhs, heven, hrhs]
+  calc 2 * ∑ ρ ∈ posZerosGt S T, (zetaZeroMult ρ : ℝ) / ρ.im ^ 2
+      ≤ 2 * (D₁ * Real.log S / S) := by gcongr
     _ = (2 * D₁) * Real.log S / S := by ring
 
 /-!

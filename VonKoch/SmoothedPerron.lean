@@ -57,38 +57,8 @@ theorem psi1_eq_sum {x : ℝ} (hx : 1 ≤ x) :
     rw [intervalIntegral.integral_of_le hx0, intervalIntegral.integral_of_le hx0]
     refine MeasureTheory.setIntegral_congr_fun measurableSet_Ioc (fun t ht => ?_)
     exact hpsi_eq t ⟨le_of_lt ht.1, ht.2⟩
-  have hsum_int : ∀ s : Finset ℕ,
-      (∀ n ∈ s, IntervalIntegrable
-        (fun t : ℝ => if (n : ℝ) ≤ t then ArithmeticFunction.vonMangoldt n else 0) volume 0 x) →
-      (∫ t in (0 : ℝ)..x, ∑ n ∈ s,
-          if (n : ℝ) ≤ t then ArithmeticFunction.vonMangoldt n else 0) =
-        ∑ n ∈ s, ∫ t in (0 : ℝ)..x,
-          if (n : ℝ) ≤ t then ArithmeticFunction.vonMangoldt n else 0 := by
-    intro s hs
-    classical
-    induction s using Finset.induction_on with
-    | empty => simp
-    | insert n s hns ih =>
-      have hn := hs n (Finset.mem_insert_self n s)
-      have hs' : ∀ m ∈ s, IntervalIntegrable
-          (fun t : ℝ => if (m : ℝ) ≤ t then ArithmeticFunction.vonMangoldt m else 0) volume 0 x :=
-        fun m hm => hs m (Finset.mem_insert_of_mem hm)
-      have hEq : (fun t : ℝ => ∑ m ∈ s,
-          if (m : ℝ) ≤ t then ArithmeticFunction.vonMangoldt m else 0) =
-          ∑ m ∈ s, (fun t : ℝ => if (m : ℝ) ≤ t then ArithmeticFunction.vonMangoldt m else 0) := by
-        ext t
-        simp only [Finset.sum_apply]
-      have hsum_s : IntervalIntegrable
-          (fun t : ℝ => ∑ m ∈ s, if (m : ℝ) ≤ t then ArithmeticFunction.vonMangoldt m else 0) volume 0 x := by
-        rw [hEq]; exact IntervalIntegrable.sum s hs'
-      have hcongr' : (fun t : ℝ => ∑ m ∈ insert n s,
-            if (m : ℝ) ≤ t then ArithmeticFunction.vonMangoldt m else 0) =
-          (fun t : ℝ => (if (n : ℝ) ≤ t then ArithmeticFunction.vonMangoldt n else 0) +
-            ∑ m ∈ s, if (m : ℝ) ≤ t then ArithmeticFunction.vonMangoldt m else 0) :=
-        funext fun t => Finset.sum_insert hns
-      rw [hcongr', intervalIntegral.integral_add hn hsum_s, Finset.sum_insert hns, ih hs']
   unfold psi1
-  rw [hcongr, hsum_int (Finset.Icc 1 ⌊x⌋₊) hint_step]
+  rw [hcongr, intervalIntegral.integral_finsetSum hint_step]
   refine Finset.sum_congr rfl (fun n hn => ?_)
   have hnx_nat : n ≤ ⌊x⌋₊ := (Finset.mem_Icc.1 hn).2
   have hn0 : (0 : ℝ) ≤ (n : ℝ) := Nat.cast_nonneg n
@@ -206,6 +176,7 @@ private lemma norm_mul_add_one_ge_sq {a m t : ℝ} (hm : 0 ≤ m)
   have habs := sq_le_sq.mp hsq
   rwa [abs_of_nonneg hnonneg, abs_of_nonneg (norm_nonneg _)] at habs
 
+/-- Integrability of `t ↦ (m ^ 2 + t ^ 2)⁻¹` on `ℝ` for `0 < m`. -/
 lemma integrable_inv_sq_add {m : ℝ} (hm : 0 < m) :
     Integrable (fun t : ℝ => (m ^ 2 + t ^ 2)⁻¹) := by
   have heq : (fun t : ℝ => (m ^ 2 + t ^ 2)⁻¹) =

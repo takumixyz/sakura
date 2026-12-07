@@ -25,15 +25,19 @@ namespace VonKoch
 noncomputable def P2 (u : ℝ) : ℝ :=
   (1 / 2 : ℝ) * ((Int.fract u) ^ 2 - Int.fract u)
 
+/-- Period-1 vanishing at integer arguments: `P₂(n) = 0` for `n : ℤ`. -/
 lemma P2_intCast (n : ℤ) : P2 (n : ℝ) = 0 := by
   simp [P2]
 
+/-- Period-1 vanishing at natural number arguments: `P₂(n) = 0` for `n : ℕ`. -/
 lemma P2_natCast (n : ℕ) : P2 (n : ℝ) = 0 := by
   simp [P2]
 
+/-- Integer translation invariance: `P₂(u + n) = P₂(u)` for `n : ℤ`. -/
 lemma P2_add_intCast (u : ℝ) (n : ℤ) : P2 (u + n) = P2 u := by
   simp [P2, Int.fract_add_intCast]
 
+/-- Nonpositivity of `P₂`: `P₂(u) ≤ 0` for all `u : ℝ`. -/
 lemma P2_nonpos (u : ℝ) : P2 u ≤ 0 := by
   have h0 : 0 ≤ Int.fract u := Int.fract_nonneg u
   have h1 : Int.fract u < 1 := Int.fract_lt_one u
@@ -45,6 +49,7 @@ lemma P2_nonpos (u : ℝ) : P2 u ≤ 0 := by
   unfold P2
   linarith
 
+/-- Lower bound `-1/8 ≤ P₂(u)` for all `u : ℝ`. -/
 lemma P2_ge_neg_one_eighth (u : ℝ) : -(1 / 8 : ℝ) ≤ P2 u := by
   have h0 : 0 ≤ (Int.fract u - 1 / 2 : ℝ) ^ 2 := sq_nonneg _
   have hid : (Int.fract u) ^ 2 - Int.fract u = (Int.fract u - 1 / 2) ^ 2 - 1 / 4 := by ring
@@ -52,16 +57,19 @@ lemma P2_ge_neg_one_eighth (u : ℝ) : -(1 / 8 : ℝ) ≤ P2 u := by
   rw [hid]
   linarith
 
+/-- Uniform bound `|P₂(u)| ≤ 1/8` for all `u : ℝ`. -/
 lemma abs_P2_le (u : ℝ) : |P2 u| ≤ (1 / 8 : ℝ) := by
   rw [abs_le]
   exact ⟨P2_ge_neg_one_eighth u, le_trans (P2_nonpos u) (by norm_num)⟩
 
+/-- Explicit quadratic formula for `P₂(u)` on `[n, n + 1)`. -/
 lemma P2_eq_on_Ico (n : ℤ) {u : ℝ} (hu1 : (n : ℝ) ≤ u) (hu2 : u < (n : ℝ) + 1) :
     P2 u = (1 / 2 : ℝ) * ((u - n) ^ 2 - (u - n)) := by
   have hfl : ⌊u⌋ = n := Int.floor_eq_iff.mpr ⟨hu1, hu2⟩
   have hfr : Int.fract u = u - n := by rw [Int.fract, hfl]
   simp [P2, hfr]
 
+/-- Explicit quadratic formula for `P₂(u)` on `[n, n + 1]`. -/
 lemma P2_eq_on_Icc (n : ℤ) {u : ℝ} (hu1 : (n : ℝ) ≤ u) (hu2 : u ≤ (n : ℝ) + 1) :
     P2 u = (1 / 2 : ℝ) * ((u - n) ^ 2 - (u - n)) := by
   rcases lt_or_eq_of_le hu2 with hlt | rfl
@@ -70,6 +78,7 @@ lemma P2_eq_on_Icc (n : ℤ) {u : ℝ} (hu1 : (n : ℝ) ≤ u) (hu2 : u ≤ (n :
     rw [← h1, P2_intCast, h1]
     ring
 
+/-- Global continuity of the periodic kernel `P₂`. -/
 lemma continuous_P2 : Continuous P2 := by
   rw [continuous_iff_continuousAt]
   intro u
@@ -121,6 +130,7 @@ lemma continuous_P2 : Continuous P2 := by
       refine Icc_mem_nhds ?_ ?_ <;> (push_cast; linarith)
     exact hIcc.continuousAt hnhds
 
+/-- Derivative `P₂'(u) = {u} - 1/2` on each open unit interval `(n, n + 1)` for `n : ℤ`. -/
 lemma hasDerivAt_P2_Ioo (n : ℤ) {u : ℝ} (hu1 : (n : ℝ) < u) (hu2 : u < (n : ℝ) + 1) :
     HasDerivAt P2 (Int.fract u - 1 / 2) u := by
   have hfl : ⌊u⌋ = n := Int.floor_eq_iff.mpr ⟨hu1.le, hu2⟩
@@ -141,6 +151,7 @@ lemma hasDerivAt_P2_Ioo (n : ℤ) {u : ℝ} (hu1 : (n : ℝ) < u) (hu2 : u < (n 
   rw [hfr]
   exact hpoly.congr_of_eventuallyEq heq
 
+/-- Derivative `P₂'(u) = {u} - 1/2` on each open unit interval `(n, n + 1)` for `n : ℕ`. -/
 lemma hasDerivAt_P2_Ioo_nat (n : ℕ) {u : ℝ} (hu1 : (n : ℝ) < u) (hu2 : u < (n : ℝ) + 1) :
     HasDerivAt P2 (Int.fract u - 1 / 2) u :=
   hasDerivAt_P2_Ioo (n : ℤ) (by exact_mod_cast hu1) (by exact_mod_cast hu2)
@@ -151,12 +162,15 @@ lemma hasDerivAt_P2_Ioo_nat (n : ℕ) {u : ℝ} (hu1 : (n : ℝ) < u) (hu2 : u <
 noncomputable def zetaMulSubOne (z : ℂ) : ℂ :=
   if z = 1 then 1 else (z - 1) * riemannZeta z
 
+/-- Value of `zetaMulSubOne` at the removable singularity `z = 1`. -/
 @[simp]
 lemma zetaMulSubOne_one : zetaMulSubOne 1 = 1 := by simp [zetaMulSubOne]
 
+/-- Off `z = 1`, `zetaMulSubOne z = (z - 1) * ζ(z)`. -/
 lemma zetaMulSubOne_of_ne_one {z : ℂ} (hz : z ≠ 1) :
     zetaMulSubOne z = (z - 1) * riemannZeta z := by simp [zetaMulSubOne, hz]
 
+/-- `zetaMulSubOne` is entire (complex differentiable on all of `ℂ`). -/
 theorem differentiable_zetaMulSubOne : Differentiable ℂ zetaMulSubOne := by
   rw [← differentiableOn_univ]
   refine (Complex.differentiableOn_compl_singleton_and_continuousAt_iff (c := (1 : ℂ)) Filter.univ_mem).mp
@@ -177,14 +191,17 @@ theorem differentiable_zetaMulSubOne : Differentiable ℂ zetaMulSubOne := by
     filter_upwards [self_mem_nhdsWithin] with w hw
     exact (zetaMulSubOne_of_ne_one hw).symm
 
+/-- `zetaMulSubOne` is complex differentiable on the half-plane `Re(z) > -1`. -/
 theorem differentiableOn_zetaMulSubOne_re_gt_neg_one :
     DifferentiableOn ℂ zetaMulSubOne {z : ℂ | -1 < z.re} :=
   differentiable_zetaMulSubOne.differentiableOn
 
+/-- `zetaMulSubOne` is analytic on all of `ℂ`. -/
 theorem analyticOnNhd_zetaMulSubOne :
     AnalyticOnNhd ℂ zetaMulSubOne Set.univ :=
   Complex.analyticOnNhd_univ_iff_differentiable.mpr differentiable_zetaMulSubOne
 
+/-- `zetaMulSubOne` is analytic on the half-plane `Re(z) > -1`. -/
 theorem analyticOnNhd_zetaMulSubOne_re_gt_neg_one :
     AnalyticOnNhd ℂ zetaMulSubOne {z : ℂ | -1 < z.re} :=
   analyticOnNhd_zetaMulSubOne.mono (Set.subset_univ _)
@@ -205,6 +222,7 @@ noncomputable def emIntegral (z : ℂ) : ℂ :=
 noncomputable def emZetaMulSubOne (z : ℂ) : ℂ :=
   1 + (1 / 2 : ℂ) * (z - 1) - (z - 1) * z * (z + 1) * emIntegral z
 
+/-- Integrability of `P₂(u) * u^(-(z + 2))` on `(1, ∞)` for `Re(z) > -1`. -/
 lemma integrableOn_P2_mul_cpow {z : ℂ} (hz : -1 < z.re) :
     IntegrableOn (fun u : ℝ => (P2 u : ℂ) * (u : ℂ) ^ (-(z + 2))) (Set.Ioi (1 : ℝ)) := by
   have hmeas : AEStronglyMeasurable (fun u : ℝ => (P2 u : ℂ) * (u : ℂ) ^ (-(z + 2)))
@@ -222,6 +240,7 @@ lemma integrableOn_P2_mul_cpow {z : ℂ} (hz : -1 < z.re) :
   rw [hre]
   exact mul_le_mul_of_nonneg_right (abs_P2_le u) (Real.rpow_nonneg hu_pos.le _)
 
+/-- Holomorphicity of `emIntegral` on the half-plane `Re(z) > -1` via dominated differentiation. -/
 theorem differentiableOn_emIntegral :
     DifferentiableOn ℂ emIntegral {z : ℂ | -1 < z.re} := by
   intro z₀ hz₀
@@ -302,10 +321,12 @@ theorem differentiableOn_emIntegral :
     (Eventually.of_forall hmeas_F) hF_int hmeas_F' h_bound hbound_int h_diff
   exact h_main.2.differentiableAt.differentiableWithinAt
 
+/-- Analyticity of `emIntegral` on `Re(z) > -1`. -/
 theorem analyticOnNhd_emIntegral :
     AnalyticOnNhd ℂ emIntegral {z : ℂ | -1 < z.re} :=
   differentiableOn_emIntegral.analyticOnNhd (isOpen_lt continuous_const Complex.continuous_re)
 
+/-- Holomorphicity of `emZetaMulSubOne` on `Re(z) > -1`. -/
 theorem differentiableOn_emZetaMulSubOne :
     DifferentiableOn ℂ emZetaMulSubOne {z : ℂ | -1 < z.re} := by
   have hpoly1 : DifferentiableOn ℂ (fun z : ℂ => 1 + (1 / 2 : ℂ) * (z - 1)) {z : ℂ | -1 < z.re} := by
@@ -314,6 +335,7 @@ theorem differentiableOn_emZetaMulSubOne :
     fun_prop
   exact hpoly1.sub (hpoly2.mul differentiableOn_emIntegral)
 
+/-- Analyticity of `emZetaMulSubOne` on `Re(z) > -1`. -/
 theorem analyticOnNhd_emZetaMulSubOne :
     AnalyticOnNhd ℂ emZetaMulSubOne {z : ℂ | -1 < z.re} :=
   differentiableOn_emZetaMulSubOne.analyticOnNhd (isOpen_lt continuous_const Complex.continuous_re)
@@ -507,6 +529,7 @@ private lemma sum_Icc_one_succ_eq_range {α : Type*} [AddCommMonoid α] (f : ℕ
     conv_rhs => rw [show N + 2 = (N + 1) + 1 from rfl, Finset.sum_range_succ]
     abel
 
+/-- Agreement of `zetaMulSubOne` and `emZetaMulSubOne` on `Re(z) > 1` by Euler-Maclaurin summation. -/
 theorem eulerMaclaurin_zeta_of_re_gt_one {z : ℂ} (hz : 1 < z.re) :
     zetaMulSubOne z = emZetaMulSubOne z := by
   have hz_ne1 : z ≠ 1 := by
@@ -626,6 +649,7 @@ private lemma isPreconnected_re_gt_neg_one :
       linarith
   exact hconv.isPreconnected
 
+/-- **2-step Euler-Maclaurin identity** for `(z - 1) * ζ(z)` on the half-plane `Re(z) > -1`. -/
 theorem eulerMaclaurin_zetaMulSubOne {z : ℂ} (hz : -1 < z.re) :
     zetaMulSubOne z = 1 + (1 / 2 : ℂ) * (z - 1) -
       (z - 1) * z * (z + 1) * ∫ u in Set.Ioi (1 : ℝ), (P2 u : ℂ) * (u : ℂ) ^ (-(z + 2)) := by
@@ -676,10 +700,12 @@ theorem norm_emIntegral_le_of_re_ge {z : ℂ} {δ : ℝ} (hδ : 0 < δ) (hz : -1
     _ ≤ (1 / 8 : ℝ) * δ⁻¹ := by gcongr
     _ = (8 * δ)⁻¹ := by ring
 
+/-- Uniform bound `‖emIntegral z‖ ≤ 1/2` on `Re(z) ≥ -3/4`. -/
 theorem norm_emIntegral_le {z : ℂ} (hz : -(3 / 4 : ℝ) ≤ z.re) :
     ‖emIntegral z‖ ≤ (1 / 2 : ℝ) :=
   (norm_emIntegral_le_of_re_ge (by norm_num : (0 : ℝ) < 1 / 4) (by linarith)).trans_eq (by norm_num)
 
+/-- Polynomial-in-`z` norm bound on `zetaMulSubOne z` for `Re(z) ≥ -3/4`. -/
 theorem norm_zetaMulSubOne_le {z : ℂ} (hz : -(3 / 4 : ℝ) ≤ z.re) :
     ‖zetaMulSubOne z‖ ≤ 1 + (1 / 2 : ℝ) * ‖z - 1‖ + (1 / 2 : ℝ) * ‖z - 1‖ * ‖z‖ * ‖z + 1‖ := by
   have hz' : -1 < z.re := by linarith
@@ -704,6 +730,7 @@ theorem norm_zetaMulSubOne_le {z : ℂ} (hz : -(3 / 4 : ℝ) ≤ z.re) :
         linarith [htri1, htri2, htail]
     _ = 1 + (1 / 2 : ℝ) * ‖z - 1‖ + (1 / 2 : ℝ) * ‖z - 1‖ * ‖z‖ * ‖z + 1‖ := by ring
 
+/-- Cubic imaginary-part growth bound `‖zetaMulSubOne z‖ ≤ (|Im(z)| + 5)³` on `-3/4 ≤ Re(z) ≤ 5`. -/
 theorem norm_zetaMulSubOne_le_im_add_five_cube {z : ℂ}
     (hz1 : -(3 / 4 : ℝ) ≤ z.re) (hz2 : z.re ≤ 5) :
     ‖zetaMulSubOne z‖ ≤ (|z.im| + 5) ^ 3 := by
@@ -750,6 +777,7 @@ theorem norm_zetaMulSubOne_le_im_add_five_cube {z : ℂ}
 
 /-! ### Part 5: Lower bound on `Re(z) = 2` -/
 
+/-- Uniform lower bound `1/4 ≤ ‖ζ(2 + i t)‖` along the vertical line `Re(z) = 2`. -/
 theorem norm_riemannZeta_two_add_I_mul_ge (t : ℝ) :
     (1 / 4 : ℝ) ≤ ‖riemannZeta (2 + Complex.I * t)‖ := by
   set z : ℂ := 2 + Complex.I * t
@@ -848,6 +876,7 @@ theorem norm_riemannZeta_two_add_I_mul_ge (t : ℝ) :
   rw [hsplit]
   linarith
 
+/-- Uniform lower bound `1/4 ≤ ‖zetaMulSubOne (2 + i t)‖` along `Re(z) = 2`. -/
 theorem norm_zetaMulSubOne_two_add_I_mul_ge (t : ℝ) :
     (1 / 4 : ℝ) ≤ ‖zetaMulSubOne (2 + Complex.I * t)‖ := by
   set z : ℂ := 2 + Complex.I * t
@@ -865,6 +894,7 @@ theorem norm_zetaMulSubOne_two_add_I_mul_ge (t : ℝ) :
     _ ≤ ‖z - 1‖ * ‖riemannZeta z‖ :=
         mul_le_mul hz_sub_ge hzeta_ge (by norm_num) (norm_nonneg _)
 
+/-- Nonvanishing of `zetaMulSubOne` on the vertical line `Re(z) = 2`. -/
 theorem zetaMulSubOne_two_add_I_mul_ne_zero (t : ℝ) :
     zetaMulSubOne (2 + Complex.I * t) ≠ 0 := by
   intro h

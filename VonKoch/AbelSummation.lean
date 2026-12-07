@@ -1,7 +1,7 @@
 module
 
 public import VonKoch.Defs
-public import Mathlib.MeasureTheory.Integral.IntervalIntegral.IntegrationByParts
+public import Mathlib.NumberTheory.AbelSummation
 public import Mathlib.Analysis.SpecialFunctions.Sqrt
 
 @[expose] public section
@@ -11,147 +11,54 @@ open scoped Topology
 
 namespace VonKoch
 
-private lemma floor_eq_of_mem_Ioo {k : ℕ} {a b t : ℝ}
-    (hka : (k : ℝ) ≤ a) (hbk : b ≤ (k : ℝ) + 1) (ht : t ∈ Set.Ioo a b) :
-    ⌊t⌋₊ = k := by
-  rw [Nat.floor_eq_iff (by linarith [hka, ht.1, (Nat.cast_nonneg k : (0 : ℝ) ≤ k)])]
-  exact ⟨le_of_lt (lt_of_le_of_lt hka ht.1), lt_of_lt_of_le ht.2 hbk⟩
-
-private lemma integral_step_eq_of_le {A f f' : ℝ → ℝ} {k : ℕ} {a b : ℝ}
-    (hab : a ≤ b) (hka : (k : ℝ) ≤ a) (hbk : b ≤ (k : ℝ) + 1)
-    (hA : ∀ t, A t = A (⌊t⌋₊ : ℝ))
-    (hf : ∀ t ∈ Set.uIcc a b, HasDerivAt f (f' t) t)
-    (hf' : ContinuousOn f' (Set.uIcc a b)) :
-    ∫ t in a..b, A t * f' t = A (k : ℝ) * (f b - f a) := by
-  have hint_f' : IntervalIntegrable f' volume a b := hf'.intervalIntegrable
-  have hcongr : ∫ t in a..b, A t * f' t = ∫ t in a..b, A (k : ℝ) * f' t := by
-    rw [intervalIntegral.integral_of_le hab, intervalIntegral.integral_of_le hab]
-    rw [MeasureTheory.integral_Ioc_eq_integral_Ioo, MeasureTheory.integral_Ioc_eq_integral_Ioo]
-    refine MeasureTheory.setIntegral_congr_fun measurableSet_Ioo (fun t ht => ?_)
-    rw [hA t, floor_eq_of_mem_Ioo hka hbk ht]
-  rw [hcongr, intervalIntegral.integral_const_mul]
-  rw [intervalIntegral.integral_eq_sub_of_hasDerivAt hf hint_f']
-
-private lemma abel_telescope (a : ℕ → ℝ) (f : ℝ → ℝ) :
-    ∀ N : ℕ, 2 ≤ N →
-      (∑ k ∈ Finset.Ico 2 N, (∑ n ∈ Finset.Icc 2 k, a n) * (f ((k + 1 : ℕ) : ℝ) - f (k : ℝ))) =
-      (∑ n ∈ Finset.Icc 2 N, a n) * f (N : ℝ) - ∑ n ∈ Finset.Icc 2 N, a n * f (n : ℝ) := by
-  intro N hN
-  induction N, hN using Nat.le_induction with
-  | base =>
-    simp [Finset.Icc_self]
-  | succ N hN ih =>
-    have hIco : Finset.Ico 2 (N + 1) = insert N (Finset.Ico 2 N) := by
-      ext m
-      simp only [Finset.mem_insert, Finset.mem_Ico]
-      omega
-    have hIcc : Finset.Icc 2 (N + 1) = insert (N + 1) (Finset.Icc 2 N) := by
-      ext m
-      simp only [Finset.mem_insert, Finset.mem_Icc]
-      omega
-    have hnot_mem_Ico : N ∉ Finset.Ico 2 N := by simp
-    have hnot_mem_Icc : N + 1 ∉ Finset.Icc 2 N := by simp
-    rw [hIco, Finset.sum_insert hnot_mem_Ico, hIcc, Finset.sum_insert hnot_mem_Icc,
-      Finset.sum_insert hnot_mem_Icc, ih]
-    ring
-
-private lemma intervalIntegrable_Ico_of_unit {g : ℝ → ℝ} (N : ℕ) (hN : 2 ≤ N)
-    (hstep : ∀ k, 2 ≤ k → k + 1 ≤ N → IntervalIntegrable g volume (k : ℝ) ((k + 1 : ℕ) : ℝ)) :
-    IntervalIntegrable g volume (2 : ℝ) (N : ℝ) := by
-  induction N, hN using Nat.le_induction with
-  | base => simp
-  | succ N hN ih =>
-    have h1 := ih (fun k hk1 hk2 => hstep k hk1 (Nat.le_succ_of_le hk2))
-    have h2 := hstep N hN (le_refl _)
-    exact h1.trans h2
-
-/-- General Abel partial summation for step functions `A(t) = ∑ n ∈ Icc 2 ⌊t⌋₊, a n`. -/
+/-- General Abel partial summation for step functions `A(t) = ∑ n ∈ Icc 2 ⌊t⌋₊, a n`,
+    rebased on Mathlib's `sum_mul_eq_sub_integral_mul₁`. -/
 theorem abel_summation_Icc (a : ℕ → ℝ) {x : ℝ} (hx : 2 ≤ x) (f f' : ℝ → ℝ)
     (hf : ∀ t ∈ Set.uIcc 2 x, HasDerivAt f (f' t) t)
     (hf' : ContinuousOn f' (Set.uIcc 2 x)) :
     ∑ n ∈ Finset.Icc 2 ⌊x⌋₊, a n * f (n : ℝ) =
       (∑ n ∈ Finset.Icc 2 ⌊x⌋₊, a n) * f x -
         ∫ t in (2 : ℝ)..x, (∑ n ∈ Finset.Icc 2 ⌊t⌋₊, a n) * f' t := by
-  set A : ℝ → ℝ := fun t => ∑ n ∈ Finset.Icc 2 ⌊t⌋₊, a n
-  have hA_step : ∀ t, A t = A (⌊t⌋₊ : ℝ) := by
-    intro t
-    simp [A]
-  set N : ℕ := ⌊x⌋₊
-  have hN2 : 2 ≤ N := Nat.le_floor (by norm_num [hx])
-  have hNx : (N : ℝ) ≤ x := Nat.floor_le (by linarith)
-  have hxN1 : x ≤ (N : ℝ) + 1 := le_of_lt (Nat.lt_floor_add_one x)
-  have h2N : (2 : ℝ) ≤ (N : ℝ) := by exact_mod_cast hN2
-  have hInt_all : IntervalIntegrable (fun t => A t * f' t) volume 2 x := by
-    have hsplit : ∀ {a b : ℝ} {k : ℕ}, a ≤ b → (k : ℝ) ≤ a → b ≤ (k : ℝ) + 1 →
-        (Set.uIcc a b ⊆ Set.uIcc 2 x) →
-        IntervalIntegrable (fun t => A t * f' t) volume a b := by
-      intro a b k hab hka hbk hsub
-      have hconst : IntervalIntegrable (fun t => A (k : ℝ) * f' t) volume a b :=
-        ((hf'.mono hsub).const_mul (A (k : ℝ))).intervalIntegrable
-      refine hconst.congr_ae ?_
-      rw [Set.uIoc_of_le hab, Measure.restrict_congr_set Ioo_ae_eq_Ioc.symm]
-      refine ae_restrict_of_forall_mem measurableSet_Ioo (fun t ht => ?_)
-      dsimp only
-      rw [hA_step t, floor_eq_of_mem_Ioo hka hbk ht]
-    have hInt_tail : IntervalIntegrable (fun t => A t * f' t) volume (N : ℝ) x :=
-      hsplit hNx le_rfl hxN1 (Set.uIcc_subset_uIcc (Set.mem_uIcc.2 (Or.inl ⟨h2N, hNx⟩))
-        Set.right_mem_uIcc)
-    have hInt_head : IntervalIntegrable (fun t => A t * f' t) volume (2 : ℝ) (N : ℝ) := by
-      refine intervalIntegrable_Ico_of_unit N hN2 (fun k hk2 hkN => ?_)
-      have hsub : Set.uIcc (k : ℝ) ((k + 1 : ℕ) : ℝ) ⊆ Set.uIcc 2 x := by
-        apply Set.uIcc_subset_uIcc
-        · exact Set.mem_uIcc.2 (Or.inl ⟨by exact_mod_cast hk2, le_trans (by exact_mod_cast (by omega : k ≤ N)) hNx⟩)
-        · exact Set.mem_uIcc.2 (Or.inl ⟨by exact_mod_cast (by omega : 2 ≤ k + 1), le_trans (by exact_mod_cast hkN) hNx⟩)
-      exact hsplit (by exact_mod_cast Nat.le_succ k) le_rfl (by push_cast; linarith) hsub
-    exact hInt_head.trans hInt_tail
-  have hInt_2N : IntervalIntegrable (fun t => A t * f' t) volume (2 : ℝ) (N : ℝ) :=
-    hInt_all.mono_set (Set.uIcc_subset_uIcc Set.left_mem_uIcc (Set.mem_uIcc.2 (Or.inl ⟨h2N, hNx⟩)))
-  have hInt_Nx : IntervalIntegrable (fun t => A t * f' t) volume (N : ℝ) x :=
-    hInt_all.mono_set (Set.uIcc_subset_uIcc (Set.mem_uIcc.2 (Or.inl ⟨h2N, hNx⟩)) Set.right_mem_uIcc)
-  rw [← intervalIntegral.integral_add_adjacent_intervals hInt_2N hInt_Nx]
-  have h2N_sum : ∫ t in (2 : ℝ)..(N : ℝ), A t * f' t =
-      ∑ k ∈ Finset.Ico 2 N, ∫ t in (k : ℝ)..((k + 1 : ℕ) : ℝ), A t * f' t := by
-    have h2_cast : ((2 : ℕ) : ℝ) = (2 : ℝ) := by norm_num
-    rw [← h2_cast]
-    symm
-    refine intervalIntegral.sum_integral_adjacent_intervals_Ico hN2 (fun k hk => ?_)
-    have hk2 : 2 ≤ k := hk.1
-    have hkN : k + 1 ≤ N := hk.2
-    exact hInt_2N.mono_set (Set.uIcc_subset_uIcc
-      (Set.mem_uIcc.2 (Or.inl ⟨by exact_mod_cast hk2, by exact_mod_cast Nat.le_of_lt hk.2⟩))
-      (Set.mem_uIcc.2 (Or.inl ⟨by exact_mod_cast (by omega : 2 ≤ k + 1), by exact_mod_cast hkN⟩)))
-  rw [h2N_sum]
-  have h_each : ∀ k ∈ Finset.Ico 2 N,
-      ∫ t in (k : ℝ)..((k + 1 : ℕ) : ℝ), A t * f' t =
-        A (k : ℝ) * (f ((k + 1 : ℕ) : ℝ) - f (k : ℝ)) := by
-    intro k hk
-    have hk2 : 2 ≤ k := (Finset.mem_Ico.1 hk).1
-    have hkN : k + 1 ≤ N := (Finset.mem_Ico.1 hk).2
-    have hsub : Set.uIcc (k : ℝ) ((k + 1 : ℕ) : ℝ) ⊆ Set.uIcc 2 x := by
-      apply Set.uIcc_subset_uIcc
-      · exact Set.mem_uIcc.2 (Or.inl ⟨by exact_mod_cast hk2, le_trans (by exact_mod_cast Nat.le_of_lt (Finset.mem_Ico.1 hk).2) hNx⟩)
-      · exact Set.mem_uIcc.2 (Or.inl ⟨by exact_mod_cast (by omega : 2 ≤ k + 1), le_trans (by exact_mod_cast hkN) hNx⟩)
-    exact integral_step_eq_of_le (by exact_mod_cast Nat.le_succ k) le_rfl (by push_cast; linarith) hA_step
-      (fun t ht => hf t (hsub ht)) (hf'.mono hsub)
-  rw [Finset.sum_congr rfl h_each]
-  have h_tail : ∫ t in (N : ℝ)..x, A t * f' t = A (N : ℝ) * (f x - f (N : ℝ)) := by
-    have hsub : Set.uIcc (N : ℝ) x ⊆ Set.uIcc 2 x :=
-      Set.uIcc_subset_uIcc (Set.mem_uIcc.2 (Or.inl ⟨h2N, hNx⟩)) Set.right_mem_uIcc
-    exact integral_step_eq_of_le hNx le_rfl hxN1 hA_step (fun t ht => hf t (hsub ht)) (hf'.mono hsub)
-  rw [h_tail]
-  have htel := abel_telescope a f N hN2
-  have hAN : ∀ k : ℕ, A (k : ℝ) = ∑ n ∈ Finset.Icc 2 k, a n := fun k => by simp [A]
-  have hAx : A x = ∑ n ∈ Finset.Icc 2 N, a n := by simp [A, N]
-  have h_each_eq : ∑ k ∈ Finset.Ico 2 N, A (k : ℝ) * (f ((k + 1 : ℕ) : ℝ) - f (k : ℝ)) =
-      ∑ k ∈ Finset.Ico 2 N, (∑ n ∈ Finset.Icc 2 k, a n) * (f ((k + 1 : ℕ) : ℝ) - f (k : ℝ)) :=
-    Finset.sum_congr rfl (fun k _ => by rw [hAN k])
-  rw [h_each_eq, hAN N, htel]
-  change ∑ n ∈ Finset.Icc 2 N, a n * f (n : ℝ) =
-    (∑ n ∈ Finset.Icc 2 N, a n) * f x -
-      ((∑ n ∈ Finset.Icc 2 N, a n) * f (N : ℝ) - ∑ n ∈ Finset.Icc 2 N, a n * f (n : ℝ) +
-        (∑ n ∈ Finset.Icc 2 N, a n) * (f x - f (N : ℝ)))
-  ring
+  let c : ℕ → ℝ := fun n => if 2 ≤ n then a n else 0
+  have hc0 : c 0 = 0 := by simp [c]
+  have hc1 : c 1 = 0 := by simp [c]
+  have huIcc : Set.uIcc (2 : ℝ) x = Set.Icc (2 : ℝ) x := Set.uIcc_of_le hx
+  have hf_diff : ∀ t ∈ Set.Icc (2 : ℝ) x, DifferentiableAt ℝ f t :=
+    fun t ht => (hf t (huIcc ▸ ht)).differentiableAt
+  have hderiv_eq : Set.EqOn (deriv f) f' (Set.uIcc (2 : ℝ) x) :=
+    fun t ht => (hf t ht).deriv
+  have hf_int : IntegrableOn (deriv f) (Set.Icc (2 : ℝ) x) volume :=
+    (intervalIntegrable_iff_integrableOn_Icc_of_le hx).mp
+      (hf'.congr hderiv_eq).intervalIntegrable
+  have h := sum_mul_eq_sub_integral_mul₁ c hc0 hc1 x hf_diff hf_int
+  have hsum_tail : ∀ (g : ℕ → ℝ) (N : ℕ),
+      (∑ k ∈ Finset.Icc 0 N, if 2 ≤ k then g k else 0) = ∑ k ∈ Finset.Icc 2 N, g k := by
+    intro g N
+    rw [← Finset.sum_filter]
+    refine Finset.sum_congr ?_ (fun _ _ => rfl)
+    ext k
+    simp only [Finset.mem_filter, Finset.mem_Icc]
+    omega
+  have hc_sum : ∀ t : ℝ, ∑ k ∈ Finset.Icc 0 ⌊t⌋₊, c k = ∑ n ∈ Finset.Icc 2 ⌊t⌋₊, a n :=
+    fun t => hsum_tail a ⌊t⌋₊
+  have hLHS : ∑ k ∈ Finset.Icc 0 ⌊x⌋₊, f (k : ℝ) * c k =
+      ∑ n ∈ Finset.Icc 2 ⌊x⌋₊, a n * f (n : ℝ) := by
+    calc ∑ k ∈ Finset.Icc 0 ⌊x⌋₊, f (k : ℝ) * c k
+        = ∑ k ∈ Finset.Icc 0 ⌊x⌋₊, if 2 ≤ k then a k * f (k : ℝ) else 0 := by
+          refine Finset.sum_congr rfl (fun k _ => ?_)
+          dsimp only [c]
+          split_ifs <;> ring
+      _ = ∑ n ∈ Finset.Icc 2 ⌊x⌋₊, a n * f (n : ℝ) :=
+          hsum_tail (fun n => a n * f (n : ℝ)) ⌊x⌋₊
+  have hInt : ∫ t in Set.Ioc (2 : ℝ) x, deriv f t * ∑ k ∈ Finset.Icc 0 ⌊t⌋₊, c k =
+      ∫ t in (2 : ℝ)..x, (∑ n ∈ Finset.Icc 2 ⌊t⌋₊, a n) * f' t := by
+    rw [← intervalIntegral.integral_of_le hx]
+    refine intervalIntegral.integral_congr (fun t ht => ?_)
+    rw [hderiv_eq ht, hc_sum t, mul_comm]
+  rw [hLHS, hc_sum x, hInt] at h
+  rw [h, mul_comm (f x)]
 
+/-- Monotonicity of the real-valued prime counting function `π(x)`. -/
 lemma monotone_piReal : Monotone piReal := by
   intro a b hab
   unfold piReal
@@ -171,89 +78,33 @@ private lemma continuousOn_inv_id {x : ℝ} (hx : 2 ≤ x) :
   rw [Set.uIcc_of_le hx]
   exact continuousOn_inv₀.mono (fun t ht => ne_of_gt (by linarith [ht.1]))
 
+/-- Interval integrability of `t ↦ θ(t) / (t * (log t)^2)` on `[2, x]` for `2 ≤ x`. -/
 lemma intervalIntegrable_theta_div {x : ℝ} (hx : 2 ≤ x) :
     IntervalIntegrable (fun t => Chebyshev.theta t / (t * (Real.log t) ^ 2)) volume 2 x := by
   have hmono : IntervalIntegrable Chebyshev.theta volume 2 x :=
     Chebyshev.theta_mono.intervalIntegrable
   simpa [div_eq_mul_inv] using hmono.mul_continuousOn (continuousOn_mul_log_sq_inv hx)
 
+/-- Interval integrability of `t ↦ π(t) / t` on `[2, x]` for `2 ≤ x`. -/
 lemma intervalIntegrable_piReal_div {x : ℝ} (hx : 2 ≤ x) :
     IntervalIntegrable (fun t => piReal t / t) volume 2 x := by
   have hmono : IntervalIntegrable piReal volume 2 x := monotone_piReal.intervalIntegrable
   simpa [div_eq_mul_inv] using hmono.mul_continuousOn (continuousOn_inv_id hx)
 
+/-- Expresses `π(x)` in terms of `θ(x)` and `∫ t in 2..x, θ(t) / (t * (log t)^2)`,
+    rebased on Mathlib's `Chebyshev.primeCounting_eq_theta_div_log_add_integral`. -/
 lemma piReal_eq_theta_div_log_add_integral {x : ℝ} (hx : 2 ≤ x) :
     piReal x = Chebyshev.theta x / Real.log x +
       ∫ t in (2 : ℝ)..x, Chebyshev.theta t / (t * (Real.log t) ^ 2) := by
-  let a : ℕ → ℝ := fun n => if n.Prime then Real.log (n : ℝ) else 0
-  have hA : ∀ t, (∑ n ∈ Finset.Icc 2 ⌊t⌋₊, a n) = Chebyshev.theta t := by
-    intro t
-    by_cases ht : 0 ≤ t
-    · exact (theta_eq_sum_Icc_prime t).symm
-    · have hlt : t < 2 := by linarith
-      rw [Chebyshev.theta_eq_zero_of_lt_two hlt]
-      have hfl : ⌊t⌋₊ = 0 := Nat.floor_of_nonpos (le_of_lt (not_le.1 ht))
-      simp [hfl]
-  let f : ℝ → ℝ := fun t => (Real.log t)⁻¹
-  let f' : ℝ → ℝ := fun t => -(t * (Real.log t) ^ 2)⁻¹
-  have hmem : ∀ t ∈ Set.uIcc (2 : ℝ) x, 2 ≤ t := by
-    intro t ht
-    rw [Set.uIcc_of_le hx] at ht
-    exact ht.1
-  have hf : ∀ t ∈ Set.uIcc (2 : ℝ) x, HasDerivAt f (f' t) t := by
-    intro t ht
-    have ht2 := hmem t ht
-    have ht0 : t ≠ 0 := by linarith
-    have hlog0 : Real.log t ≠ 0 := ne_of_gt (Real.log_pos (by linarith))
-    have h1 : HasDerivAt Real.log t⁻¹ t := Real.hasDerivAt_log ht0
-    have h2 : HasDerivAt f (-t⁻¹ / (Real.log t) ^ 2) t := h1.inv hlog0
-    convert h2 using 1
-    simp only [f']
-    field_simp
-  have hf' : ContinuousOn f' (Set.uIcc (2 : ℝ) x) :=
-    (continuousOn_mul_log_sq_inv hx).neg
-  have habel := abel_summation_Icc a hx f f' hf hf'
-  have hLHS : ∑ n ∈ Finset.Icc 2 ⌊x⌋₊, a n * f (n : ℝ) = piReal x := by
-    rw [piReal_eq_sum_Icc x]
-    refine Finset.sum_congr rfl (fun n hn => ?_)
-    have hn2 : 2 ≤ n := (Finset.mem_Icc.1 hn).1
-    have hlog_ne : Real.log (n : ℝ) ≠ 0 :=
-      ne_of_gt (Real.log_pos (by exact_mod_cast (by omega : 1 < n)))
-    simp only [a, f]
-    split_ifs <;> simp [hlog_ne]
-  rw [hLHS, hA x] at habel
-  have hint_eq : ∫ t in (2 : ℝ)..x, (∑ n ∈ Finset.Icc 2 ⌊t⌋₊, a n) * f' t =
-      -∫ t in (2 : ℝ)..x, Chebyshev.theta t / (t * (Real.log t) ^ 2) := by
-    rw [← intervalIntegral.integral_neg]
-    refine intervalIntegral.integral_congr (fun t _ => ?_)
-    rw [hA t]
-    simp only [f', mul_neg, div_eq_mul_inv]
-  rw [hint_eq] at habel
-  simpa [f, div_eq_mul_inv] using habel
+  unfold piReal
+  exact Chebyshev.primeCounting_eq_theta_div_log_add_integral hx
 
+/-- Expresses `θ(x)` in terms of `π(x)` and `∫ t in 2..x, π(t) / t`,
+    rebased on Mathlib's `Chebyshev.theta_eq_primeCounting_mul_log_sub_integral`. -/
 lemma theta_eq_piReal_mul_log_sub_integral {x : ℝ} (hx : 2 ≤ x) :
     Chebyshev.theta x = piReal x * Real.log x - ∫ t in (2 : ℝ)..x, piReal t / t := by
-  let a : ℕ → ℝ := fun n => if n.Prime then (1 : ℝ) else 0
-  have hA : ∀ t, (∑ n ∈ Finset.Icc 2 ⌊t⌋₊, a n) = piReal t := fun t => (piReal_eq_sum_Icc t).symm
-  have hmem : ∀ t ∈ Set.uIcc (2 : ℝ) x, 2 ≤ t := by
-    intro t ht
-    rw [Set.uIcc_of_le hx] at ht
-    exact ht.1
-  have hf : ∀ t ∈ Set.uIcc (2 : ℝ) x, HasDerivAt Real.log t⁻¹ t :=
-    fun t ht => Real.hasDerivAt_log (by linarith [hmem t ht])
-  have hf' : ContinuousOn (fun t : ℝ => t⁻¹) (Set.uIcc (2 : ℝ) x) := continuousOn_inv_id hx
-  have habel := abel_summation_Icc a hx Real.log (fun t => t⁻¹) hf hf'
-  have hLHS : ∑ n ∈ Finset.Icc 2 ⌊x⌋₊, a n * Real.log (n : ℝ) = Chebyshev.theta x := by
-    rw [theta_eq_sum_Icc_prime x]
-    refine Finset.sum_congr rfl (fun n _ => ?_)
-    simp [a]
-  rw [hLHS, hA x] at habel
-  have hint_eq : ∫ t in (2 : ℝ)..x, (∑ n ∈ Finset.Icc 2 ⌊t⌋₊, a n) * t⁻¹ =
-      ∫ t in (2 : ℝ)..x, piReal t / t := by
-    refine intervalIntegral.integral_congr (fun t _ => ?_)
-    rw [hA t, div_eq_mul_inv]
-  rw [hint_eq] at habel
-  exact habel
+  simp only [piReal]
+  exact Chebyshev.theta_eq_primeCounting_mul_log_sub_integral hx
 
 private lemma continuousOn_inv_log_sq {x : ℝ} (hx : 2 ≤ x) :
     ContinuousOn (fun t : ℝ => ((Real.log t) ^ 2)⁻¹) (Set.uIcc 2 x) := by
@@ -262,6 +113,7 @@ private lemma continuousOn_inv_log_sq {x : ℝ} (hx : 2 ≤ x) :
   intro t ht
   exact pow_ne_zero 2 (ne_of_gt (Real.log_pos (by linarith [ht.1])))
 
+/-- Integration by parts identity for `Li(x)` on `[2, x]`. -/
 lemma Li_eq_div_log_sub_add_integral {x : ℝ} (hx : 2 ≤ x) :
     Li x = x / Real.log x - 2 / Real.log 2 + ∫ t in (2 : ℝ)..x, ((Real.log t) ^ 2)⁻¹ := by
   let F : ℝ → ℝ := fun t => t / Real.log t
@@ -288,6 +140,7 @@ lemma Li_eq_div_log_sub_add_integral {x : ℝ} (hx : 2 ≤ x) :
   simp only [F] at hFTC
   linarith [hFTC, heq]
 
+/-- Expresses `x - 2` via `Li(x) * log x - ∫ t in 2..x, Li(t) / t`. -/
 lemma sub_two_eq_Li_mul_log_sub_integral {x : ℝ} (hx : 2 ≤ x) :
     x - 2 = Li x * Real.log x - ∫ t in (2 : ℝ)..x, Li t / t := by
   let G : ℝ → ℝ := fun t => Li t * Real.log t - t
@@ -314,6 +167,7 @@ lemma sub_two_eq_Li_mul_log_sub_integral {x : ℝ} (hx : 2 ≤ x) :
   simp only [G, Li_two, zero_mul, zero_sub] at hFTC
   linarith [hFTC]
 
+/-- Exact Abel-summation identity for `π(x) - Li(x)` in terms of `θ(t) - t`. -/
 lemma piReal_sub_Li_eq {x : ℝ} (hx : 2 ≤ x) :
     piReal x - Li x =
       (Chebyshev.theta x - x) / Real.log x + 2 / Real.log 2 +
@@ -341,6 +195,7 @@ lemma piReal_sub_Li_eq {x : ℝ} (hx : 2 ≤ x) :
   have hmain : Chebyshev.theta x / Real.log x - x / Real.log x = (Chebyshev.theta x - x) / Real.log x := by ring
   linarith [hsub, hcongr, hmain]
 
+/-- Exact Abel-summation identity for `θ(x) - x` in terms of `π(t) - Li(t)`. -/
 lemma theta_sub_id_eq {x : ℝ} (hx : 2 ≤ x) :
     Chebyshev.theta x - x =
       -2 + (piReal x - Li x) * Real.log x - ∫ t in (2 : ℝ)..x, (piReal t - Li t) / t := by
@@ -365,56 +220,46 @@ lemma theta_sub_id_eq {x : ℝ} (hx : 2 ≤ x) :
     ring
   linarith [h1, h2, hsub, hcongr]
 
-theorem thetaBound_of_psiBound (hψ : PsiBound) : ThetaBound := by
-  rcases hψ with ⟨M, hM, hbound⟩
-  refine ⟨M + 2 / Real.log 2, by positivity, fun x hx => ?_⟩
-  have hx1 : 1 ≤ x := by linarith
+private lemma two_sqrt_mul_log_le {x : ℝ} (hx : 2 ≤ x) :
+    2 * Real.sqrt x * Real.log x ≤ (2 / Real.log 2) * Real.sqrt x * (Real.log x) ^ 2 := by
   have hlog2 : 0 < Real.log 2 := Real.log_pos (by norm_num)
   have hlogx : Real.log 2 ≤ Real.log x := Real.log_le_log (by norm_num) hx
   have hsqrt_nonneg : 0 ≤ Real.sqrt x := Real.sqrt_nonneg x
-  have hdiff := Chebyshev.abs_psi_sub_theta_le_sqrt_mul_log hx1
-  have h1 : 2 * Real.sqrt x * Real.log x ≤ (2 / Real.log 2) * Real.sqrt x * (Real.log x) ^ 2 := by
-    have hle : 2 ≤ (2 / Real.log 2) * Real.log x := by
-      calc (2 : ℝ) = (2 / Real.log 2) * Real.log 2 := by field_simp
+  have hle : 2 ≤ (2 / Real.log 2) * Real.log x := by
+    calc (2 : ℝ) = (2 / Real.log 2) * Real.log 2 := by field_simp
       _ ≤ (2 / Real.log 2) * Real.log x := mul_le_mul_of_nonneg_left hlogx (by positivity)
-    calc 2 * Real.sqrt x * Real.log x
-        = 2 * (Real.sqrt x * Real.log x) := by ring
-      _ ≤ ((2 / Real.log 2) * Real.log x) * (Real.sqrt x * Real.log x) :=
-          mul_le_mul_of_nonneg_right hle (mul_nonneg hsqrt_nonneg (le_trans (le_of_lt hlog2) hlogx))
-      _ = (2 / Real.log 2) * Real.sqrt x * (Real.log x) ^ 2 := by ring
+  calc 2 * Real.sqrt x * Real.log x
+      = 2 * (Real.sqrt x * Real.log x) := by ring
+    _ ≤ ((2 / Real.log 2) * Real.log x) * (Real.sqrt x * Real.log x) :=
+        mul_le_mul_of_nonneg_right hle (mul_nonneg hsqrt_nonneg (le_trans (le_of_lt hlog2) hlogx))
+    _ = (2 / Real.log 2) * Real.sqrt x * (Real.log x) ^ 2 := by ring
+
+/-- Derives `ThetaBound` from `PsiBound` using Chebyshev's elementary `|ψ - θ|` bound. -/
+theorem thetaBound_of_psiBound (hψ : PsiBound) : ThetaBound := by
+  rcases hψ with ⟨M, hM, hbound⟩
+  refine ⟨M + 2 / Real.log 2, by positivity, fun x hx => ?_⟩
+  have hdiff := Chebyshev.abs_psi_sub_theta_le_sqrt_mul_log (by linarith : 1 ≤ x)
   calc |Chebyshev.theta x - x|
       = |(Chebyshev.psi x - x) - (Chebyshev.psi x - Chebyshev.theta x)| := by congr 1; ring
     _ ≤ |Chebyshev.psi x - x| + |Chebyshev.psi x - Chebyshev.theta x| := abs_sub _ _
     _ ≤ M * Real.sqrt x * (Real.log x) ^ 2 + 2 * Real.sqrt x * Real.log x :=
         add_le_add (hbound x hx) hdiff
-    _ ≤ M * Real.sqrt x * (Real.log x) ^ 2 + (2 / Real.log 2) * Real.sqrt x * (Real.log x) ^ 2 := by
-        gcongr
+    _ ≤ M * Real.sqrt x * (Real.log x) ^ 2 + (2 / Real.log 2) * Real.sqrt x * (Real.log x) ^ 2 :=
+        add_le_add_left (two_sqrt_mul_log_le hx) _
     _ = (M + 2 / Real.log 2) * Real.sqrt x * (Real.log x) ^ 2 := by ring
 
+/-- Derives `PsiBound` from `ThetaBound` using Chebyshev's elementary `|ψ - θ|` bound. -/
 theorem psiBound_of_thetaBound (hθ : ThetaBound) : PsiBound := by
   rcases hθ with ⟨K, hK, hbound⟩
   refine ⟨K + 2 / Real.log 2, by positivity, fun x hx => ?_⟩
-  have hx1 : 1 ≤ x := by linarith
-  have hlog2 : 0 < Real.log 2 := Real.log_pos (by norm_num)
-  have hlogx : Real.log 2 ≤ Real.log x := Real.log_le_log (by norm_num) hx
-  have hsqrt_nonneg : 0 ≤ Real.sqrt x := Real.sqrt_nonneg x
-  have hdiff := Chebyshev.abs_psi_sub_theta_le_sqrt_mul_log hx1
-  have h1 : 2 * Real.sqrt x * Real.log x ≤ (2 / Real.log 2) * Real.sqrt x * (Real.log x) ^ 2 := by
-    have hle : 2 ≤ (2 / Real.log 2) * Real.log x := by
-      calc (2 : ℝ) = (2 / Real.log 2) * Real.log 2 := by field_simp
-      _ ≤ (2 / Real.log 2) * Real.log x := mul_le_mul_of_nonneg_left hlogx (by positivity)
-    calc 2 * Real.sqrt x * Real.log x
-        = 2 * (Real.sqrt x * Real.log x) := by ring
-      _ ≤ ((2 / Real.log 2) * Real.log x) * (Real.sqrt x * Real.log x) :=
-          mul_le_mul_of_nonneg_right hle (mul_nonneg hsqrt_nonneg (le_trans (le_of_lt hlog2) hlogx))
-      _ = (2 / Real.log 2) * Real.sqrt x * (Real.log x) ^ 2 := by ring
+  have hdiff := Chebyshev.abs_psi_sub_theta_le_sqrt_mul_log (by linarith : 1 ≤ x)
   calc |Chebyshev.psi x - x|
       = |(Chebyshev.theta x - x) + (Chebyshev.psi x - Chebyshev.theta x)| := by congr 1; ring
     _ ≤ |Chebyshev.theta x - x| + |Chebyshev.psi x - Chebyshev.theta x| := abs_add_le _ _
     _ ≤ K * Real.sqrt x * (Real.log x) ^ 2 + 2 * Real.sqrt x * Real.log x :=
         add_le_add (hbound x hx) hdiff
-    _ ≤ K * Real.sqrt x * (Real.log x) ^ 2 + (2 / Real.log 2) * Real.sqrt x * (Real.log x) ^ 2 := by
-        gcongr
+    _ ≤ K * Real.sqrt x * (Real.log x) ^ 2 + (2 / Real.log 2) * Real.sqrt x * (Real.log x) ^ 2 :=
+        add_le_add_left (two_sqrt_mul_log_le hx) _
     _ = (K + 2 / Real.log 2) * Real.sqrt x * (Real.log x) ^ 2 := by ring
 
 private lemma integral_rpow_neg_half {x : ℝ} (hx : 2 ≤ x) :
@@ -436,6 +281,7 @@ private lemma integral_rpow_neg_half {x : ℝ} (hx : 2 ≤ x) :
   have hFTC := intervalIntegral.integral_eq_sub_of_hasDerivAt hF hF'.intervalIntegrable
   simpa [F, mul_sub] using hFTC
 
+/-- Derives `KochBound` from `ThetaBound` via Abel summation (`piReal_sub_Li_eq`). -/
 theorem kochBound_of_thetaBound (hθ : ThetaBound) : KochBound := by
   rcases hθ with ⟨K, hK, hbound⟩
   refine ⟨K + 2 * K / Real.log 2 + Real.sqrt 2 / (Real.log 2) ^ 2, by positivity, fun x hx => ?_⟩
@@ -520,6 +366,7 @@ theorem kochBound_of_thetaBound (hθ : ThetaBound) : KochBound := by
           add_le_add (add_le_add hterm1 hconst) (le_trans hterm2 hterm2')
     _ = (K + 2 * K / Real.log 2 + Real.sqrt 2 / (Real.log 2) ^ 2) * Real.sqrt x * Real.log x := by ring
 
+/-- Derives `ThetaBound` from `KochBound` via Abel summation (`theta_sub_id_eq`). -/
 theorem thetaBound_of_kochBound (hK : KochBound) : ThetaBound := by
   rcases hK with ⟨C, hC, hbound⟩
   refine ⟨C + 2 * C / Real.log 2 + Real.sqrt 2 / (Real.log 2) ^ 2, by positivity, fun x hx => ?_⟩
@@ -615,12 +462,15 @@ theorem thetaBound_of_kochBound (hK : KochBound) : ThetaBound := by
         add_le_add (add_le_add hconst hterm1) (le_trans hterm2 hterm2')
     _ = (C + 2 * C / Real.log 2 + Real.sqrt 2 / (Real.log 2) ^ 2) * Real.sqrt x * (Real.log x) ^ 2 := by ring
 
+/-- Bidirectional equivalence between `PsiBound` and `ThetaBound`. -/
 theorem psiBound_iff_thetaBound : PsiBound ↔ ThetaBound :=
   ⟨thetaBound_of_psiBound, psiBound_of_thetaBound⟩
 
+/-- Bidirectional equivalence between `ThetaBound` and `KochBound`. -/
 theorem thetaBound_iff_kochBound : ThetaBound ↔ KochBound :=
   ⟨kochBound_of_thetaBound, thetaBound_of_kochBound⟩
 
+/-- Bidirectional equivalence between `PsiBound` and `KochBound`. -/
 theorem psiBound_iff_kochBound : PsiBound ↔ KochBound :=
   psiBound_iff_thetaBound.trans thetaBound_iff_kochBound
 

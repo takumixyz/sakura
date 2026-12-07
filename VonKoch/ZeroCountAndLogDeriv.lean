@@ -96,6 +96,7 @@ theorem riemannZeta_ne_zero_of_real {x : ℝ}
     · simpa using riemannZeta_one_ne_zero
     · exact riemannZeta_ne_zero_of_one_le_re (by simpa using le_of_lt hx_gt1)
 
+/-- Every nontrivial zero `ρ` of `ζ(s)` lies in the open critical strip `0 < Re(ρ) < 1`. -/
 lemma riemannZeta_re_pos_and_lt_one_of_nontrivial_zero {ρ : ℂ}
     (hζ : riemannZeta ρ = 0) (hnt : ¬ ∃ n : ℕ, ρ = -2 * ((n : ℂ) + 1)) :
     0 < ρ.re ∧ ρ.re < 1 := by
@@ -111,6 +112,7 @@ lemma riemannZeta_re_pos_and_lt_one_of_nontrivial_zero {ρ : ℂ}
 def nontrivialZerosSet (T : ℝ) : Set ℂ :=
   {ρ : ℂ | riemannZeta ρ = 0 ∧ (¬ ∃ n : ℕ, ρ = -2 * ((n : ℂ) + 1)) ∧ |ρ.im| ≤ T}
 
+/-- The set of nontrivial zeros of `ζ(s)` with `|Im(ρ)| ≤ T` is finite. -/
 lemma nontrivialZerosSet_finite (T : ℝ) : (nontrivialZerosSet T).Finite := by
   let S : Set ℂ := Set.Icc (0 : ℝ) 1 ×ℂ Set.Icc (-|T|) |T|
   have hS_compact : IsCompact S := isCompact_Icc.reProdIm isCompact_Icc
@@ -130,11 +132,13 @@ noncomputable def zetaNontrivialZerosUpTo (T : ℝ) : Finset ℂ :=
 noncomputable def zetaZeroMult (ρ : ℂ) : ℕ :=
   analyticOrderNatAt riemannZeta ρ
 
+/-- Membership characterization for `zetaNontrivialZerosUpTo T`. -/
 lemma mem_zetaNontrivialZerosUpTo_iff {T : ℝ} {ρ : ℂ} :
     ρ ∈ zetaNontrivialZerosUpTo T ↔
       riemannZeta ρ = 0 ∧ (¬ ∃ n : ℕ, ρ = -2 * ((n : ℂ) + 1)) ∧ |ρ.im| ≤ T := by
   simp [zetaNontrivialZerosUpTo, nontrivialZerosSet]
 
+/-- Basic strip, non-real, and height bounds for any `ρ ∈ zetaNontrivialZerosUpTo T`. -/
 lemma zetaNontrivialZerosUpTo_spec {T : ℝ} {ρ : ℂ} (hρ : ρ ∈ zetaNontrivialZerosUpTo T) :
     riemannZeta ρ = 0 ∧ (¬ ∃ n : ℕ, ρ = -2 * ((n : ℂ) + 1)) ∧ ρ ≠ 1 ∧
       0 < ρ.re ∧ ρ.re < 1 ∧ ρ.im ≠ 0 ∧ |ρ.im| ≤ T := by
@@ -154,6 +158,7 @@ lemma zetaNontrivialZerosUpTo_spec {T : ℝ} {ρ : ℂ} (hρ : ρ ∈ zetaNontri
     exact riemannZeta_ne_zero_of_real hnt_re hζ
   exact ⟨hζ, hnt, hne1, hre.1, hre.2, him0, him⟩
 
+/-- Filtering `zetaNontrivialZerosUpTo T₂` to `|Im(ρ)| ≤ T₁` recovers `zetaNontrivialZerosUpTo T₁` for `T₁ ≤ T₂`. -/
 lemma zetaNontrivialZerosUpTo_eq_filter {T₁ T₂ : ℝ} (hT : T₁ ≤ T₂) :
     zetaNontrivialZerosUpTo T₁ = (zetaNontrivialZerosUpTo T₂).filter (fun ρ => |ρ.im| ≤ T₁) := by
   ext ρ
@@ -234,6 +239,7 @@ lemma zetaNontrivialZerosUpTo_conj {T : ℝ} {ρ : ℂ} (hρ : ρ ∈ zetaNontri
     linarith
   · simp [him]
 
+/-- Every nontrivial zero `ρ ∈ zetaNontrivialZerosUpTo T` has strictly positive multiplicity. -/
 lemma zetaZeroMult_pos_of_mem {T : ℝ} {ρ : ℂ} (hρ : ρ ∈ zetaNontrivialZerosUpTo T) :
     0 < zetaZeroMult ρ := by
   rcases zetaNontrivialZerosUpTo_spec hρ with ⟨hζ, _, hne1, _, _, _, _⟩
@@ -260,6 +266,7 @@ lemma zetaZeroMult_pos_of_mem {T : ℝ} {ρ : ℂ} (hρ : ρ ∈ zetaNontrivialZ
 noncomputable def riemannZetaZerosInBall (c : ℂ) (R : ℝ) : Finset ℂ :=
   (zetaNontrivialZerosUpTo (|c.im| + |R|)).filter (fun ρ => ρ ∈ Metric.ball c R)
 
+/-- Membership characterization for `riemannZetaZerosInBall c R`. -/
 lemma mem_riemannZetaZerosInBall_iff {c : ℂ} {R : ℝ} {ρ : ℂ} :
     ρ ∈ riemannZetaZerosInBall c R ↔
       riemannZeta ρ = 0 ∧ (¬ ∃ n : ℕ, ρ = -2 * ((n : ℂ) + 1)) ∧ ρ ∈ Metric.ball c R := by
@@ -276,6 +283,7 @@ lemma mem_riemannZetaZerosInBall_iff {c : ℂ} {R : ℝ} {ρ : ℂ} :
       simpa [sub_add_cancel] using abs_add_le (ρ.im - c.im) c.im
     linarith [le_abs_self R]
 
+/-- `zetaMulSubOne z = 0` holds if and only if `z ≠ 1` and `riemannZeta z = 0`. -/
 lemma zetaMulSubOne_eq_zero_iff {z : ℂ} :
     zetaMulSubOne z = 0 ↔ z ≠ 1 ∧ riemannZeta z = 0 := by
   by_cases hz : z = 1
@@ -283,6 +291,7 @@ lemma zetaMulSubOne_eq_zero_iff {z : ℂ} :
     simp [zetaMulSubOne]
   · simp [zetaMulSubOne, hz, sub_ne_zero.mpr hz]
 
+/-- `zetaMulSubOne` does not vanish identically near any `z : ℂ`, so its analytic order is finite. -/
 lemma analyticOrderAt_zetaMulSubOne_ne_top (z : ℂ) :
     analyticOrderAt zetaMulSubOne z ≠ ⊤ := by
   have h2_ne_top : analyticOrderAt zetaMulSubOne (2 : ℂ) ≠ ⊤ := by
@@ -292,6 +301,7 @@ lemma analyticOrderAt_zetaMulSubOne_ne_top (z : ℂ) :
   exact analyticOnNhd_zetaMulSubOne.analyticOrderAt_ne_top_of_isPreconnected
     isPreconnected_univ (Set.mem_univ _) (Set.mem_univ _) h2_ne_top
 
+/-- For `z ≠ 1`, the analytic order of `zetaMulSubOne` at `z` agrees with that of `riemannZeta`. -/
 lemma analyticOrderAt_zetaMulSubOne_eq_riemannZeta {z : ℂ} (hz : z ≠ 1) :
     analyticOrderAt zetaMulSubOne z = analyticOrderAt riemannZeta z := by
   have hev : zetaMulSubOne =ᶠ[𝓝 z] ((fun w : ℂ => w - 1) * riemannZeta) := by
@@ -304,6 +314,7 @@ lemma analyticOrderAt_zetaMulSubOne_eq_riemannZeta {z : ℂ} (hz : z ≠ 1) :
   have hana_z : AnalyticAt ℂ riemannZeta z := analyticOn_riemannZeta z (by simp [hz])
   rw [analyticOrderAt_congr hev, analyticOrderAt_mul hsub_ana hana_z, h1, zero_add]
 
+/-- For `z ≠ 1`, the integer analytic order of `zetaMulSubOne` at `z` equals `zetaZeroMult z`. -/
 lemma analyticOrderNatAt_zetaMulSubOne_eq_zetaZeroMult {z : ℂ} (hz : z ≠ 1) :
     analyticOrderNatAt zetaMulSubOne z = zetaZeroMult z := by
   simp [zetaZeroMult, analyticOrderNatAt, analyticOrderAt_zetaMulSubOne_eq_riemannZeta hz]
@@ -317,45 +328,32 @@ theorem norm_zetaMulSubOne_le_im_add_six_cube {z : ℂ}
     (hz1 : -(7 / 8 : ℝ) ≤ z.re) (hz2 : z.re ≤ 5) :
     ‖zetaMulSubOne z‖ ≤ (|z.im| + 6) ^ 3 := by
   have hz' : -1 < z.re := by linarith
-  have htri1 : ‖1 + (1 / 2 : ℂ) * (z - 1) - (z - 1) * z * (z + 1) * emIntegral z‖ ≤
-      ‖1 + (1 / 2 : ℂ) * (z - 1)‖ + ‖(z - 1) * z * (z + 1) * emIntegral z‖ :=
-    norm_sub_le _ _
-  have htri2 : ‖1 + (1 / 2 : ℂ) * (z - 1)‖ ≤ ‖(1 : ℂ)‖ + ‖(1 / 2 : ℂ) * (z - 1)‖ :=
-    norm_add_le _ _
-  have h12 : ‖(1 / 2 : ℂ)‖ = (1 / 2 : ℝ) := by norm_num
-  have htail : ‖(z - 1) * z * (z + 1) * emIntegral z‖ ≤ ‖z - 1‖ * ‖z‖ * ‖z + 1‖ := by
-    calc ‖(z - 1) * z * (z + 1) * emIntegral z‖
-        = ‖z - 1‖ * ‖z‖ * ‖z + 1‖ * ‖emIntegral z‖ := by simp only [norm_mul]
-      _ ≤ ‖z - 1‖ * ‖z‖ * ‖z + 1‖ * 1 :=
-          mul_le_mul_of_nonneg_left
-            ((norm_emIntegral_le_of_re_ge (by norm_num : (0 : ℝ) < 1 / 8) (by linarith)).trans_eq
-              (by norm_num))
-            (by positivity)
-      _ = ‖z - 1‖ * ‖z‖ * ‖z + 1‖ := mul_one _
+  have hnorm_shift : ∀ (a B : ℝ), |z.re + a| ≤ B → ‖z + (a : ℂ)‖ ≤ |z.im| + B := by
+    intro a B hB
+    have h := Complex.norm_le_abs_re_add_abs_im (z + (a : ℂ))
+    simp only [Complex.add_re, Complex.ofReal_re, Complex.add_im, Complex.ofReal_im, add_zero] at h
+    linarith
+  have hn_zm1 : ‖z - 1‖ ≤ |z.im| + 4 := by
+    have h := hnorm_shift (-1) 4 (abs_le.2 ⟨by linarith, by linarith⟩)
+    rwa [Complex.ofReal_neg, Complex.ofReal_one, ← sub_eq_add_neg] at h
+  have hn_z : ‖z‖ ≤ |z.im| + 5 := by
+    have h := hnorm_shift 0 5 (abs_le.2 ⟨by linarith, hz2⟩)
+    rwa [Complex.ofReal_zero, add_zero] at h
+  have hn_zp1 : ‖z + 1‖ ≤ |z.im| + 6 := by
+    have h := hnorm_shift 1 6 (abs_le.2 ⟨by linarith, by linarith⟩)
+    rwa [Complex.ofReal_one] at h
+  have hem : ‖emIntegral z‖ ≤ 1 :=
+    (norm_emIntegral_le_of_re_ge (by norm_num : (0 : ℝ) < 1 / 8) (by linarith)).trans_eq (by norm_num)
   have hbase : ‖zetaMulSubOne z‖ ≤ 1 + (1 / 2 : ℝ) * ‖z - 1‖ + ‖z - 1‖ * ‖z‖ * ‖z + 1‖ := by
     rw [eulerMaclaurin_zetaMulSubOne hz']
     change ‖1 + (1 / 2 : ℂ) * (z - 1) - (z - 1) * z * (z + 1) * emIntegral z‖ ≤ _
-    have hadd : ‖(1 : ℂ) + (1 / 2 : ℂ) * (z - 1)‖ ≤ 1 + (1 / 2 : ℝ) * ‖z - 1‖ := by
-      simpa [norm_mul, h12] using htri2
-    linarith
-  have hz_re_abs : |z.re| ≤ 5 := abs_le.2 ⟨by linarith, hz2⟩
-  have hzm1_re_abs : |z.re - 1| ≤ 4 := abs_le.2 ⟨by linarith, by linarith⟩
-  have hzp1_re_abs : |z.re + 1| ≤ 6 := abs_le.2 ⟨by linarith, by linarith⟩
-  have hn_zm1 : ‖z - 1‖ ≤ |z.im| + 4 := by
-    have htri := norm_le_abs_re_add_abs_im (z - 1)
-    simp only [Complex.sub_re, Complex.one_re, Complex.sub_im, Complex.one_im, sub_zero] at htri
-    linarith
-  have hn_z : ‖z‖ ≤ |z.im| + 5 := by
-    have htri := norm_le_abs_re_add_abs_im z
-    linarith
-  have hn_zp1 : ‖z + 1‖ ≤ |z.im| + 6 := by
-    have htri := norm_le_abs_re_add_abs_im (z + 1)
-    simp only [Complex.add_re, Complex.one_re, Complex.add_im, Complex.one_im, add_zero] at htri
-    linarith
-  have hprod : ‖z - 1‖ * ‖z‖ * ‖z + 1‖ ≤ (|z.im| + 4) * (|z.im| + 5) * (|z.im| + 6) := by
-    have h1 : ‖z - 1‖ * ‖z‖ ≤ (|z.im| + 4) * (|z.im| + 5) :=
-      mul_le_mul hn_zm1 hn_z (norm_nonneg _) (by positivity)
-    exact mul_le_mul h1 hn_zp1 (norm_nonneg _) (by positivity)
+    have h12 : ‖(1 / 2 : ℂ)‖ = (1 / 2 : ℝ) := by norm_num
+    have hhead : ‖(1 : ℂ) + (1 / 2 : ℂ) * (z - 1)‖ ≤ 1 + (1 / 2 : ℝ) * ‖z - 1‖ := by
+      simpa [norm_mul, h12] using norm_add_le (1 : ℂ) ((1 / 2 : ℂ) * (z - 1))
+    have htail : ‖(z - 1) * z * (z + 1) * emIntegral z‖ ≤ ‖z - 1‖ * ‖z‖ * ‖z + 1‖ := by
+      rw [norm_mul, norm_mul, norm_mul]
+      exact (mul_le_mul_of_nonneg_left hem (by positivity)).trans_eq (mul_one _)
+    exact (norm_sub_le _ _).trans (add_le_add hhead htail)
   have hpoly : 1 + (1 / 2 : ℝ) * (|z.im| + 4) + (|z.im| + 4) * (|z.im| + 5) * (|z.im| + 6) ≤
       (|z.im| + 6) ^ 3 := by
     have hdiff : (|z.im| + 6) ^ 3 -
@@ -364,8 +362,7 @@ theorem norm_zetaMulSubOne_le_im_add_six_cube {z : ℂ}
     linarith [sq_nonneg |z.im|, abs_nonneg z.im]
   calc ‖zetaMulSubOne z‖
       ≤ 1 + (1 / 2 : ℝ) * ‖z - 1‖ + ‖z - 1‖ * ‖z‖ * ‖z + 1‖ := hbase
-    _ ≤ 1 + (1 / 2 : ℝ) * (|z.im| + 4) + (|z.im| + 4) * (|z.im| + 5) * (|z.im| + 6) := by
-        linarith
+    _ ≤ 1 + (1 / 2 : ℝ) * (|z.im| + 4) + (|z.im| + 4) * (|z.im| + 5) * (|z.im| + 6) := by gcongr
     _ ≤ (|z.im| + 6) ^ 3 := hpoly
 
 /-- Helper: for `c = 2 + I * t`, `r < R ≤ 23/8`, the divisor sum of `zetaMulSubOne` on
@@ -553,13 +550,21 @@ theorem local_zero_count_closedBall_bound :
 private lemma sum_biUnion_le_of_nonneg {α β : Type*} (s : Finset α) (f : α → Finset β)
     (g : β → ℝ) (hg : ∀ b, 0 ≤ g b) :
     (∑ b ∈ s.biUnion f, g b) ≤ ∑ a ∈ s, ∑ b ∈ f a, g b := by
-  induction s using Finset.induction_on with
-  | empty => simp
-  | @insert a s ha ih =>
-    rw [Finset.biUnion_insert, Finset.sum_insert ha]
-    have hunion := Finset.sum_union_inter (s₁ := f a) (s₂ := s.biUnion f) (f := g)
-    have hinter : 0 ≤ ∑ b ∈ f a ∩ s.biUnion f, g b := Finset.sum_nonneg (fun b _ => hg b)
-    linarith
+  classical
+  calc ∑ b ∈ s.biUnion f, g b
+      ≤ ∑ b ∈ s.biUnion f, ∑ a ∈ s, (if b ∈ f a then g b else 0) := by
+        refine Finset.sum_le_sum (fun b hb => ?_)
+        rcases Finset.mem_biUnion.1 hb with ⟨a, ha, hba⟩
+        calc g b = if b ∈ f a then g b else 0 := (if_pos hba).symm
+          _ ≤ ∑ a' ∈ s, (if b ∈ f a' then g b else 0) :=
+              Finset.single_le_sum (fun a' _ => by
+                by_cases hba' : b ∈ f a'
+                · rw [if_pos hba']; exact hg b
+                · rw [if_neg hba']) ha
+    _ = ∑ a ∈ s, ∑ b ∈ s.biUnion f, (if b ∈ f a then g b else 0) := Finset.sum_comm
+    _ = ∑ a ∈ s, ∑ b ∈ f a, g b := by
+        refine Finset.sum_congr rfl (fun a ha => ?_)
+        rw [Finset.sum_ite_mem, Finset.inter_eq_right.2 (Finset.subset_biUnion_of_mem f ha)]
 
 /-- **Goal 2**: Unconditional global Riemann–von Mangoldt upper bound `N(T) ≤ A * T * log T`. -/
 theorem zero_count_bound_unconditional :
@@ -1319,17 +1324,9 @@ private lemma ecanonical_eventuallyEq_prod (c z : ℂ) {h : ℂ → ℂ}
     filter_upwards [hcod_ne, nhdsWithin_le_nhds hball_mem] with w hw1 hw2
     exact hw1.resolve_right (not_not_intro (Metric.ball_subset_closedBall hw2))
   have hP_cont : ContinuousAt P z := by
-    have hprod_cont : ∀ (s : Finset ℂ) (g : ℂ → ℂ → ℂ),
-        (∀ u ∈ s, ContinuousAt (g u) z) → ContinuousAt (fun w => ∏ u ∈ s, g u w) z := by
-      intro s g hg
-      induction s using Finset.induction_on with
-      | empty => simp [continuousAt_const]
-      | @insert u s hu ih =>
-        simp_rw [Finset.prod_insert hu]
-        exact (hg u (Finset.mem_insert_self u s)).mul (ih (fun v hv => hg v (Finset.mem_insert_of_mem hv)))
     have h1 : ContinuousAt (fun w => ∏ u ∈ t_b,
         (Complex.canonicalFactor (11 / 4 : ℝ) u w) ^ (-MeromorphicOn.divisor f (Metric.ball 0 (11 / 4 : ℝ)) u)) z := by
-      refine hprod_cont t_b _ (fun u hu => ?_)
+      refine tendsto_finsetProd t_b (fun u hu => ?_)
       have hzu : z ≠ u := fun h => hz_not_tb (by subst h; exact hu)
       have hu_b : u ∈ Metric.ball 0 (11 / 4 : ℝ) :=
         (MeromorphicOn.divisor f (Metric.ball 0 (11 / 4 : ℝ))).supportWithinDomain (by rw [← ht_b]; exact hu)
@@ -1337,7 +1334,7 @@ private lemma ecanonical_eventuallyEq_prod (c z : ℂ) {h : ℂ → ℂ}
         (Or.inl (Complex.canonicalFactor_ne_zero hu_b (Metric.ball_subset_closedBall hz_ballR) hzu))
     have h2 : ContinuousAt (fun w => ∏ u ∈ t_s,
         (w - u) ^ (MeromorphicOn.divisor f (Metric.sphere 0 (11 / 4 : ℝ)) u)) z :=
-      hprod_cont t_s _ (fun u hu => (continuousAt_id.sub continuousAt_const).zpow₀ _
+      tendsto_finsetProd t_s (fun u hu => (continuousAt_id.sub continuousAt_const).zpow₀ _
         (Or.inl (sub_ne_zero.mpr (fun h => hz_not_ts (by subst h; exact hu)))))
     exact (h1.mul h2).mul (D.analyticOnNhd z (Metric.ball_subset_closedBall hz_ballR)).continuousAt
   have hfz_eq_Pz : f z = P z := tendsto_nhds_unique
@@ -1365,14 +1362,6 @@ private lemma ecanonical_logDeriv_prod_eq (c z : ℂ) {h : ℂ → ℂ}
         (∑ u ∈ t_s, (MeromorphicOn.divisor (fun w => zetaMulSubOne (c + w)) (Metric.sphere 0 (11 / 4 : ℝ)) u : ℂ) *
           (z - u)⁻¹) + logDeriv h z := by
   let f : ℂ → ℂ := fun w => zetaMulSubOne (c + w)
-  have hprod_diff : ∀ (s : Finset ℂ) (g : ℂ → ℂ → ℂ),
-      (∀ u ∈ s, DifferentiableAt ℂ (g u) z) → DifferentiableAt ℂ (fun w => ∏ u ∈ s, g u w) z := by
-    intro s g hg
-    induction s using Finset.induction_on with
-    | empty => simp [differentiableAt_const]
-    | @insert u s hu ih =>
-      simp_rw [Finset.prod_insert hu]
-      exact (hg u (Finset.mem_insert_self u s)).mul (ih (fun v hv => hg v (Finset.mem_insert_of_mem hv)))
   have h1_ne : (∏ u ∈ t_b, (Complex.canonicalFactor (11 / 4 : ℝ) u z) ^
       (-MeromorphicOn.divisor f (Metric.ball 0 (11 / 4 : ℝ)) u)) ≠ 0 :=
     Finset.prod_ne_zero_iff.2 (fun u hu => zpow_ne_zero _ <|
@@ -1384,14 +1373,14 @@ private lemma ecanonical_logDeriv_prod_eq (c z : ℂ) {h : ℂ → ℂ}
   have hh_ne : h z ≠ 0 := D.ne_zero z (Metric.ball_subset_closedBall hz_ballR)
   have hd1 : DifferentiableAt ℂ (fun w => ∏ u ∈ t_b,
       (Complex.canonicalFactor (11 / 4 : ℝ) u w) ^ (-MeromorphicOn.divisor f (Metric.ball 0 (11 / 4 : ℝ)) u)) z :=
-    hprod_diff t_b _ (fun u hu =>
+    DifferentiableAt.fun_finsetProd (u := t_b) (fun u hu =>
       ((Complex.analyticOnNhd_canonicalFactor (11 / 4 : ℝ) u z (fun h => hz_not_tb (by subst h; exact hu))).differentiableAt).zpow
         (Or.inl (Complex.canonicalFactor_ne_zero
           ((MeromorphicOn.divisor f (Metric.ball 0 (11 / 4 : ℝ))).supportWithinDomain (by rw [← ht_b]; exact hu))
           (Metric.ball_subset_closedBall hz_ballR) (fun h => hz_not_tb (by subst h; exact hu)))))
   have hd2 : DifferentiableAt ℂ (fun w => ∏ u ∈ t_s,
       (w - u) ^ (MeromorphicOn.divisor f (Metric.sphere 0 (11 / 4 : ℝ)) u)) z :=
-    hprod_diff t_s _ (fun u hu => (differentiableAt_id.sub (differentiableAt_const u)).zpow
+    DifferentiableAt.fun_finsetProd (u := t_s) (fun u hu => (differentiableAt_id.sub (differentiableAt_const u)).zpow
       (Or.inl (sub_ne_zero.mpr (fun h => hz_not_ts (by subst h; exact hu)))))
   have hd3 : DifferentiableAt ℂ h z := (D.analyticOnNhd z (Metric.ball_subset_closedBall hz_ballR)).differentiableAt
   have hstep1 := logDeriv_fun_mul (x := z)
@@ -1904,10 +1893,8 @@ private lemma exists_good_height_pigeonhole {B : ℝ}
         · simp only [Complex.conj_im]; linarith [abs_of_neg him_neg]
         · simp only [Complex.conj_im]; linarith [abs_of_neg him_neg]
         · simp only [Complex.conj_im]; exact (abs_of_neg him_neg).symm
-    rcases lt_trichotomy |ρ.im| (k : ℝ) with hlt_k | heq_k | hgt_k
-    · have : δ ≤ T - |ρ.im| := by linarith
-      exact le_trans this (le_abs_self _)
-    · have hnot := hj_avoid |ρ.im| (hmem_S_of_Icc (by linarith) (by linarith))
+    by_cases h_in : (k : ℝ) ≤ |ρ.im| ∧ |ρ.im| ≤ (k : ℝ) + 1
+    · have hnot := hj_avoid |ρ.im| (hmem_S_of_Icc h_in.1 h_in.2)
       rcases le_or_gt |ρ.im| ((k : ℝ) + (j : ℝ) / ((M : ℝ) + 1)) with hle | hgt
       · have : δ ≤ T - |ρ.im| := by dsimp [T]; rw [hδ_eq, add_div]; linarith
         exact le_trans this (le_abs_self _)
@@ -1917,18 +1904,10 @@ private lemma exists_good_height_pigeonhole {B : ℝ}
           ring
         have : δ ≤ |ρ.im| - T := by dsimp [T]; rw [hδ_eq, add_div]; rw [add_div] at hge; linarith [h2d]
         exact le_trans this (by rw [abs_sub_comm]; exact le_abs_self _)
-    · rcases le_or_gt |ρ.im| ((k : ℝ) + 1) with hle_k1 | hgt_k1
-      · have hnot := hj_avoid |ρ.im| (hmem_S_of_Icc hgt_k.le hle_k1)
-        rcases le_or_gt |ρ.im| ((k : ℝ) + (j : ℝ) / ((M : ℝ) + 1)) with hle | hgt
-        · have : δ ≤ T - |ρ.im| := by dsimp [T]; rw [hδ_eq, add_div]; linarith
-          exact le_trans this (le_abs_self _)
-        · have hge : (k : ℝ) + ((j : ℝ) + 1) / ((M : ℝ) + 1) ≤ |ρ.im| := by
-            by_contra hlt; push Not at hlt; exact hnot ⟨hgt, hlt⟩
-          have h2d : (1 / 2 : ℝ) / ((M : ℝ) + 1) + (1 / 2 : ℝ) / ((M : ℝ) + 1) = 1 / ((M : ℝ) + 1) := by
-            ring
-          have : δ ≤ |ρ.im| - T := by dsimp [T]; rw [hδ_eq, add_div]; rw [add_div] at hge; linarith [h2d]
-          exact le_trans this (by rw [abs_sub_comm]; exact le_abs_self _)
-      · have : δ ≤ |ρ.im| - T := by linarith
+    · rcases not_and_or.1 h_in with hlt_k | hgt_k1
+      · have : δ ≤ T - |ρ.im| := by linarith [not_le.1 hlt_k]
+        exact le_trans this (le_abs_self _)
+      · have : δ ≤ |ρ.im| - T := by linarith [not_le.1 hgt_k1]
         exact le_trans this (by rw [abs_sub_comm]; exact le_abs_self _)
   refine ⟨T, M, hT_mem, hM_bound, fun ρ hζ hnt => ?_⟩
   have h0 := h_dist ρ hζ hnt

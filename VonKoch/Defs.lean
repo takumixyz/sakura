@@ -34,6 +34,7 @@ def ThetaBound : Prop :=
 def PsiBound : Prop :=
   ∃ M > 0, ∀ x : ℝ, 2 ≤ x → |Chebyshev.psi x - x| ≤ M * Real.sqrt x * (Real.log x) ^ 2
 
+/-- Expresses `π(x)` as a finite sum of prime indicators over `Icc 2 ⌊x⌋₊`. -/
 lemma piReal_eq_sum_Icc (x : ℝ) :
     piReal x = ∑ n ∈ Finset.Icc 2 ⌊x⌋₊, if n.Prime then (1 : ℝ) else 0 := by
   rw [piReal, ← Nat.primesLE_card_eq_primeCounting, Finset.card_eq_sum_ones, Nat.cast_sum]
@@ -43,6 +44,7 @@ lemma piReal_eq_sum_Icc (x : ℝ) :
   simp only [Finset.mem_filter, Finset.mem_Icc, Nat.mem_primesLE]
   exact ⟨fun ⟨hn, hp⟩ => ⟨⟨hp.two_le, hn⟩, hp⟩, fun ⟨⟨_, hn⟩, hp⟩ => ⟨hn, hp⟩⟩
 
+/-- Expresses `θ(x)` as a finite sum of `log n` over primes in `Icc 2 ⌊x⌋₊`. -/
 lemma theta_eq_sum_Icc_prime (x : ℝ) :
     Chebyshev.theta x = ∑ n ∈ Finset.Icc 2 ⌊x⌋₊, if n.Prime then Real.log (n : ℝ) else 0 := by
   rw [Chebyshev.theta_eq_sum_primesLE, ← Finset.sum_filter]
@@ -51,10 +53,12 @@ lemma theta_eq_sum_Icc_prime (x : ℝ) :
   simp only [Finset.mem_filter, Finset.mem_Icc, Nat.mem_primesLE]
   exact ⟨fun ⟨hn, hp⟩ => ⟨⟨hp.two_le, hn⟩, hp⟩, fun ⟨⟨_, hn⟩, hp⟩ => ⟨hn, hp⟩⟩
 
+/-- Base value `Li(2) = 0`. -/
 @[simp]
 lemma Li_two : Li 2 = 0 := by
   simp [Li]
 
+/-- Base value `π(2) = 1`. -/
 @[simp]
 lemma piReal_two : piReal 2 = 1 := by
   rw [piReal_eq_sum_Icc]
@@ -62,11 +66,13 @@ lemma piReal_two : piReal 2 = 1 := by
   rw [hfl, Finset.Icc_self, Finset.sum_singleton]
   simp [Nat.prime_two]
 
+/-- Evaluates Koch's inequality at `x = 2` to obtain `1 ≤ C * √2 * log 2`. -/
 lemma kochBound_const_lower_bound {C : ℝ}
     (hC : ∀ x : ℝ, 2 ≤ x → |piReal x - Li x| ≤ C * Real.sqrt x * Real.log x) :
     1 ≤ C * Real.sqrt 2 * Real.log 2 := by
   simpa [piReal_two, Li_two] using hC 2 le_rfl
 
+/-- Continuity of `t ↦ (log t)⁻¹` on `Set.uIcc a b` when `1 < a ≤ b`. -/
 lemma continuousOn_inv_log {a b : ℝ} (ha : 1 < a) (hab : a ≤ b) :
     ContinuousOn (fun t : ℝ => (Real.log t)⁻¹) (Set.uIcc a b) := by
   rw [Set.uIcc_of_le hab]
@@ -76,6 +82,7 @@ lemma continuousOn_inv_log {a b : ℝ} (ha : 1 < a) (hab : a ≤ b) :
   · intro t ht
     exact ne_of_gt (Real.log_pos (lt_of_lt_of_le ha ht.1))
 
+/-- Derivative `Li'(t) = (log t)⁻¹` for `1 < t`. -/
 lemma hasDerivAt_Li {t : ℝ} (ht : 1 < t) :
     HasDerivAt Li (Real.log t)⁻¹ t := by
   have hcont : ContinuousOn (fun u : ℝ => (Real.log u)⁻¹) (Set.uIcc 2 t) := by
