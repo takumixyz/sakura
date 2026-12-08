@@ -8,6 +8,7 @@ authors:
     affiliation: "Independent Researcher"
     orcid: "https://orcid.org/0009-0003-5305-8353"
 repository-code: "https://github.com/takumixyz/sakura"
+doi: "10.5281/zenodo.24963291"
 version: 1.0.0
 license: Apache-2.0
 date-released: "2026-12-08"
