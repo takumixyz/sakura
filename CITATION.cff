@@ -3,15 +3,14 @@ message: "If you use this Lean 4 formalization of von Koch's equivalence theorem
 title: "von-koch-lean4: Unconditional Lean 4 Formalization of Helge von Koch's Equivalence Theorem"
 type: software
 authors:
-  - family-names: "Name"
-    given-names: "Author"
+  - family-names: "Chan"
+    given-names: "Haruto"
     affiliation: "Independent Researcher"
-    orcid: "https://orcid.org/0000-0000-0000-0000"
-repository-code: "https://github.com/YOUR_GITHUB_USERNAME/von-koch-lean4"
-doi: "10.5281/zenodo.XXXXXXX"
+    orcid: "https://orcid.org/0009-0003-5305-8353"
+repository-code: "https://github.com/takumixyz/sakura"
 version: 1.0.0
 license: Apache-2.0
-date-released: "2026-12-06"
+date-released: "2026-12-08"
 keywords:
   - Lean 4
   - Mathlib4
@@ -22,7 +21,7 @@ keywords:
   - prime counting function
 abstract: >-
   An unconditional Lean 4 and Mathlib4 formalization, free of custom axioms (10 modules,
-  7,961 lines, 461,371 bytes, verified under leanprover/lean4:v4.37.0-rc2 and
+  7,756 lines, 146 public declarations, verified under leanprover/lean4:v4.37.0-rc2 and
   Mathlib commit 0c9743b742bce5484695aad72d336732b36bdd54 with
   -DwarningAsError=true and standard Lean axioms only) of Helge von Koch's equivalence
   theorem (combining von Koch's 1901 implication with the Mellin/Landau converse)
