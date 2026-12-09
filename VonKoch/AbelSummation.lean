@@ -234,10 +234,11 @@ private lemma two_sqrt_mul_log_le {x : ℝ} (hx : 2 ≤ x) :
         mul_le_mul_of_nonneg_right hle (mul_nonneg hsqrt_nonneg (le_trans (le_of_lt hlog2) hlogx))
     _ = (2 / Real.log 2) * Real.sqrt x * (Real.log x) ^ 2 := by ring
 
-/-- Derives `ThetaBound` from `PsiBound` using Chebyshev's elementary `|ψ - θ|` bound. -/
-theorem thetaBound_of_psiBound (hψ : PsiBound) : ThetaBound := by
-  rcases hψ with ⟨M, hM, hbound⟩
-  refine ⟨M + 2 / Real.log 2, by positivity, fun x hx => ?_⟩
+/-- Quantitative transfer from an explicit bound on `|ψ(x) - x|` to `|θ(x) - x|`. -/
+theorem theta_sub_id_le_of_psi_le {M : ℝ}
+    (hbound : ∀ x : ℝ, 2 ≤ x → |Chebyshev.psi x - x| ≤ M * Real.sqrt x * (Real.log x) ^ 2)
+    {x : ℝ} (hx : 2 ≤ x) :
+    |Chebyshev.theta x - x| ≤ (M + 2 / Real.log 2) * Real.sqrt x * (Real.log x) ^ 2 := by
   have hdiff := Chebyshev.abs_psi_sub_theta_le_sqrt_mul_log (by linarith : 1 ≤ x)
   calc |Chebyshev.theta x - x|
       = |(Chebyshev.psi x - x) - (Chebyshev.psi x - Chebyshev.theta x)| := by congr 1; ring
@@ -247,6 +248,11 @@ theorem thetaBound_of_psiBound (hψ : PsiBound) : ThetaBound := by
     _ ≤ M * Real.sqrt x * (Real.log x) ^ 2 + (2 / Real.log 2) * Real.sqrt x * (Real.log x) ^ 2 :=
         add_le_add le_rfl (two_sqrt_mul_log_le hx)
     _ = (M + 2 / Real.log 2) * Real.sqrt x * (Real.log x) ^ 2 := by ring
+
+/-- Derives `ThetaBound` from `PsiBound` using Chebyshev's elementary `|ψ - θ|` bound. -/
+theorem thetaBound_of_psiBound (hψ : PsiBound) : ThetaBound := by
+  rcases hψ with ⟨M, hM, hbound⟩
+  exact ⟨M + 2 / Real.log 2, by positivity, fun _ hx => theta_sub_id_le_of_psi_le hbound hx⟩
 
 /-- Derives `PsiBound` from `ThetaBound` using Chebyshev's elementary `|ψ - θ|` bound. -/
 theorem psiBound_of_thetaBound (hθ : ThetaBound) : PsiBound := by
@@ -281,10 +287,13 @@ private lemma integral_rpow_neg_half {x : ℝ} (hx : 2 ≤ x) :
   have hFTC := intervalIntegral.integral_eq_sub_of_hasDerivAt hF hF'.intervalIntegrable
   simpa [F, mul_sub] using hFTC
 
-/-- Derives `KochBound` from `ThetaBound` via Abel summation (`piReal_sub_Li_eq`). -/
-theorem kochBound_of_thetaBound (hθ : ThetaBound) : KochBound := by
-  rcases hθ with ⟨K, hK, hbound⟩
-  refine ⟨K + 2 * K / Real.log 2 + Real.sqrt 2 / (Real.log 2) ^ 2, by positivity, fun x hx => ?_⟩
+/-- Quantitative transfer from an explicit bound on `|θ(x) - x|` to `|π(x) - Li(x)|`
+    via Abel summation (`piReal_sub_Li_eq`). -/
+theorem piReal_sub_Li_le_of_theta_le {K : ℝ} (hK : 0 ≤ K)
+    (hbound : ∀ x : ℝ, 2 ≤ x → |Chebyshev.theta x - x| ≤ K * Real.sqrt x * (Real.log x) ^ 2)
+    {x : ℝ} (hx : 2 ≤ x) :
+    |piReal x - Li x| ≤
+      (K + 2 * K / Real.log 2 + Real.sqrt 2 / (Real.log 2) ^ 2) * Real.sqrt x * Real.log x := by
   have hlog2 : 0 < Real.log 2 := Real.log_pos (by norm_num)
   have hlogx : Real.log 2 ≤ Real.log x := Real.log_le_log (by norm_num) hx
   have hlogx_pos : 0 < Real.log x := lt_of_lt_of_le hlog2 hlogx
@@ -333,7 +342,7 @@ theorem kochBound_of_thetaBound (hθ : ThetaBound) : KochBound := by
           have hsqrt2 : 0 ≤ Real.sqrt 2 := Real.sqrt_nonneg 2
           have hsub : Real.sqrt x - Real.sqrt 2 ≤ Real.sqrt x := by linarith
           calc K * (2 * (Real.sqrt x - Real.sqrt 2))
-              ≤ K * (2 * Real.sqrt x) := mul_le_mul_of_nonneg_left (by linarith) (le_of_lt hK)
+              ≤ K * (2 * Real.sqrt x) := mul_le_mul_of_nonneg_left (by linarith) hK
             _ = 2 * K * Real.sqrt x := by ring
   have hterm2' : 2 * K * Real.sqrt x ≤ (2 * K / Real.log 2) * Real.sqrt x * Real.log x := by
     have h1 : (1 : ℝ) ≤ Real.log x / Real.log 2 := (one_le_div hlog2).2 hlogx
@@ -365,6 +374,12 @@ theorem kochBound_of_thetaBound (hθ : ThetaBound) : KochBound := by
           (2 * K / Real.log 2) * Real.sqrt x * Real.log x :=
           add_le_add (add_le_add hterm1 hconst) (le_trans hterm2 hterm2')
     _ = (K + 2 * K / Real.log 2 + Real.sqrt 2 / (Real.log 2) ^ 2) * Real.sqrt x * Real.log x := by ring
+
+/-- Derives `KochBound` from `ThetaBound` via Abel summation (`piReal_sub_Li_eq`). -/
+theorem kochBound_of_thetaBound (hθ : ThetaBound) : KochBound := by
+  rcases hθ with ⟨K, hK, hbound⟩
+  exact ⟨K + 2 * K / Real.log 2 + Real.sqrt 2 / (Real.log 2) ^ 2, by positivity,
+    fun _ hx => piReal_sub_Li_le_of_theta_le hK.le hbound hx⟩
 
 /-- Derives `ThetaBound` from `KochBound` via Abel summation (`theta_sub_id_eq`). -/
 theorem thetaBound_of_kochBound (hK : KochBound) : ThetaBound := by

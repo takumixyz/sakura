@@ -11,7 +11,7 @@ repository-code: "https://github.com/takumixyz/sakura"
 doi: "10.5281/zenodo.24963291"
 version: 1.0.0
 license: Apache-2.0
-date-released: "2026-12-08"
+date-released: "2026-12-09"
 keywords:
   - Lean 4
   - Mathlib
@@ -21,10 +21,11 @@ keywords:
   - von Koch theorem
   - prime counting function
 abstract: >-
-  An unconditional Lean 4 and Mathlib formalization, free of custom axioms (10 modules,
-  7,756 lines, 146 public declarations, verified under leanprover/lean4:v4.37.0-rc2 and
+  An unconditional Lean 4 and Mathlib formalization, free of custom axioms (14 modules,
+  8,269 lines, 166 public declarations, verified under leanprover/lean4:v4.37.0-rc2 and
   Mathlib commit 0c9743b742bce5484695aad72d336732b36bdd54 with
   -DwarningAsError=true and standard Lean axioms only) of Helge von Koch's equivalence
   theorem (combining von Koch's 1901 implication with the Mellin/Landau converse)
-  showing that the Riemann Hypothesis holds if and only if
-  |pi(x) - Li(x)| <= C * sqrt(x) * log x for some constant C > 0 and all x >= 2.
+  together with explicit numerical constants for all real x >= 2: under RH,
+  |psi(x) - x| <= 1000 * sqrt(x) * (log x)^2, |theta(x) - x| <= 1003 * sqrt(x) * (log x)^2,
+  and |pi(x) - Li(x)| <= 4000 * sqrt(x) * log x.

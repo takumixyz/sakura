@@ -118,12 +118,27 @@ example : VonKoch.KochBound = (∃ C > 0, ∀ x : ℝ, 2 ≤ x → |VonKoch.piRe
 example : VonKoch.ThetaBound = (∃ K > 0, ∀ x : ℝ, 2 ≤ x → |_root_.Chebyshev.theta x - x| ≤ K * _root_.Real.sqrt x * (_root_.Real.log x) ^ 2) := rfl
 example : VonKoch.PsiBound = (∃ M > 0, ∀ x : ℝ, 2 ≤ x → |_root_.Chebyshev.psi x - x| ≤ M * _root_.Real.sqrt x * (_root_.Real.log x) ^ 2) := rfl
 
--- Kernel type ascriptions guaranteeing unshadowed _root_.RiemannHypothesis/_root_.riemannZeta and exact theorem types for all 10 audited theorems
+-- Kernel type ascriptions guaranteeing unshadowed _root_.RiemannHypothesis/_root_.riemannZeta and exact theorem types for all 14 audited theorems
 example : _root_.RiemannHypothesis ↔ VonKoch.KochBound := VonKoch.von_koch_equivalence
 example : VonKoch.KochBound → _root_.RiemannHypothesis := VonKoch.von_koch_necessity
 example : _root_.RiemannHypothesis → VonKoch.KochBound := VonKoch.von_koch_sufficiency
 example : (VonKoch.KochBound ↔ VonKoch.ThetaBound) ∧ (VonKoch.ThetaBound ↔ VonKoch.PsiBound) :=
   VonKoch.von_koch_elementary_equiv
+example :
+    _root_.RiemannHypothesis → ∀ x : ℝ, 2 ≤ x →
+      |_root_.Chebyshev.psi x - x| ≤ 1000 * _root_.Real.sqrt x * (_root_.Real.log x) ^ 2 :=
+  VonKoch.von_koch_explicit_psi
+example :
+    _root_.RiemannHypothesis → ∀ x : ℝ, 2 ≤ x →
+      |_root_.Chebyshev.theta x - x| ≤ 1003 * _root_.Real.sqrt x * (_root_.Real.log x) ^ 2 :=
+  VonKoch.von_koch_explicit_theta
+example :
+    _root_.RiemannHypothesis → ∀ x : ℝ, 2 ≤ x →
+      |VonKoch.piReal x - VonKoch.Li x| ≤ 4000 * _root_.Real.sqrt x * _root_.Real.log x :=
+  VonKoch.von_koch_explicit
+example :
+    ∀ {z : ℂ}, 0 < z.re → z.re < 1 → |z.im| ≤ 7 / 4 → _root_.riemannZeta z ≠ 0 :=
+  @VonKoch.riemannZeta_ne_zero_of_im_le_seven_fourths
 example :
     ∃ A > 0, ∀ T : ℝ, 2 ≤ T →
       (∑ ρ ∈ (VonKoch.zetaNontrivialZerosUpTo T).filter (fun ρ => 0 < ρ.im),
@@ -153,6 +168,10 @@ example :
 #check VonKoch.von_koch_necessity
 #check VonKoch.von_koch_sufficiency
 #check VonKoch.von_koch_equivalence
+#check VonKoch.von_koch_explicit_psi
+#check VonKoch.von_koch_explicit_theta
+#check VonKoch.von_koch_explicit
+#check VonKoch.riemannZeta_ne_zero_of_im_le_seven_fourths
 #check VonKoch.zero_count_bound_unconditional
 #check VonKoch.psiBound_of_riemannHypothesis
 #check VonKoch.kochBound_of_riemannHypothesis
@@ -164,6 +183,10 @@ example :
 #print axioms VonKoch.von_koch_necessity
 #print axioms VonKoch.von_koch_sufficiency
 #print axioms VonKoch.von_koch_equivalence
+#print axioms VonKoch.von_koch_explicit_psi
+#print axioms VonKoch.von_koch_explicit_theta
+#print axioms VonKoch.von_koch_explicit
+#print axioms VonKoch.riemannZeta_ne_zero_of_im_le_seven_fourths
 #print axioms VonKoch.zero_count_bound_unconditional
 #print axioms VonKoch.psiBound_of_riemannHypothesis
 #print axioms VonKoch.kochBound_of_riemannHypothesis
@@ -187,6 +210,10 @@ expected = [
     "VonKoch.von_koch_necessity",
     "VonKoch.von_koch_sufficiency",
     "VonKoch.von_koch_equivalence",
+    "VonKoch.von_koch_explicit_psi",
+    "VonKoch.von_koch_explicit_theta",
+    "VonKoch.von_koch_explicit",
+    "VonKoch.riemannZeta_ne_zero_of_im_le_seven_fourths",
     "VonKoch.zero_count_bound_unconditional",
     "VonKoch.psiBound_of_riemannHypothesis",
     "VonKoch.kochBound_of_riemannHypothesis",
@@ -239,7 +266,7 @@ if errors:
         print(f"AXIOM AUDIT FAILED: {err}", file=sys.stderr)
     sys.exit(1)
 
-# Assert exact normalized #check type signatures across all 10 audited theorems
+# Assert exact normalized #check type signatures across all 14 audited theorems
 expected_sigs = {
     "VonKoch.von_koch_elementary_equiv":
         "VonKoch.von_koch_elementary_equiv : (VonKoch.KochBound ↔ VonKoch.ThetaBound) ∧ (VonKoch.ThetaBound ↔ VonKoch.PsiBound)",
@@ -249,6 +276,14 @@ expected_sigs = {
         "VonKoch.von_koch_sufficiency : RiemannHypothesis → VonKoch.KochBound",
     "VonKoch.von_koch_equivalence":
         "VonKoch.von_koch_equivalence : RiemannHypothesis ↔ VonKoch.KochBound",
+    "VonKoch.von_koch_explicit_psi":
+        "VonKoch.von_koch_explicit_psi : RiemannHypothesis → ∀ (x : ℝ), 2 ≤ x → |Chebyshev.psi x - x| ≤ 1000 * √x * Real.log x ^ 2",
+    "VonKoch.von_koch_explicit_theta":
+        "VonKoch.von_koch_explicit_theta : RiemannHypothesis → ∀ (x : ℝ), 2 ≤ x → |Chebyshev.theta x - x| ≤ 1003 * √x * Real.log x ^ 2",
+    "VonKoch.von_koch_explicit":
+        "VonKoch.von_koch_explicit : RiemannHypothesis → ∀ (x : ℝ), 2 ≤ x → |VonKoch.piReal x - VonKoch.Li x| ≤ 4000 * √x * Real.log x",
+    "VonKoch.riemannZeta_ne_zero_of_im_le_seven_fourths":
+        "VonKoch.riemannZeta_ne_zero_of_im_le_seven_fourths {z : ℂ} (hre0 : 0 < z.re) (hre1 : z.re < 1) (him : |z.im| ≤ 7 / 4) : riemannZeta z ≠ 0",
     "VonKoch.zero_count_bound_unconditional":
         "VonKoch.zero_count_bound_unconditional : ∃ A > 0, ∀ (T : ℝ), 2 ≤ T → ∑ ρ ∈ VonKoch.zetaNontrivialZerosUpTo T with 0 < ρ.im, ↑(VonKoch.zetaZeroMult ρ) ≤ A * T * Real.log T",
     "VonKoch.psiBound_of_riemannHypothesis":
@@ -322,7 +357,7 @@ if sig_errors:
         print(f"SIGNATURE AUDIT FAILED: {err}", file=sys.stderr)
     sys.exit(1)
 
-print("AXIOM & SIGNATURE AUDIT PASSED: all 10 theorems depend only on standard Lean axioms {propext, Classical.choice, Quot.sound} and exact signatures verified.")
+print("AXIOM & SIGNATURE AUDIT PASSED: all 14 theorems depend only on standard Lean axioms {propext, Classical.choice, Quot.sound} and exact signatures verified.")
 PY
 
 echo ""
