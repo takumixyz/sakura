@@ -45,7 +45,7 @@ Core predicates in `VonKoch/Defs.lean`:
 
 ## Toolchain & Verification Summary
 
-- **Package Version (`lakefile.toml`)**: `1.0.0` (Zenodo archive DOI `10.5281/zenodo.24963291`, LF line endings enforced via `.gitattributes`)
+- **Package Version (`lakefile.toml`)**: `1.1.0` (Zenodo concept DOI `10.5281/zenodo.24963290`, LF line endings enforced via `.gitattributes`)
 - **Lean Toolchain**: `leanprover/lean4:v4.37.0-rc2` (`Lake version 5.0.0-src+97c12b4`)
 - **Mathlib Commit**: `0c9743b742bce5484695aad72d336732b36bdd54` (pinned explicitly in `lakefile.toml` and `lake-manifest.json`; `VonKoch/AbelSummation.lean` is rebased onto `Mathlib.NumberTheory.AbelSummation`, with zero manual `Finset.induction_on` loops across all 14 modules)
 - **GitHub Actions CI (`.github/workflows/lean_action_ci.yml`, `ubuntu-latest`)**: `leanprover/lean-action@v1` (`LEAN_NUM_THREADS: "1"`) runs `build-args: VonKoch` atop the pinned Mathlib `.olean` cache, **`leanchecker: true`** (`leanchecker-args: VonKoch` full-environment kernel replay), **`axiom-audit: true`** (all declarations audited in `[propext, Classical.choice, Quot.sound]`), and `bash scripts/verify.sh` (`[1/5]`–`[5/5]`).
@@ -109,11 +109,11 @@ If you use this formalization in your research, please cite it using [`CITATION.
 @software{vonKochLean4,
   author       = {Chan, Haruto},
   title        = {{von-koch-lean4}: A Local-Analytic Formalization of Helge von Koch's Equivalence in Lean 4},
-  version      = {1.0.0},
+  version      = {1.1.0},
   year         = {2026},
   month        = dec,
   url          = {https://github.com/takumixyz/sakura},
-  doi          = {10.5281/zenodo.24963291},
+  doi          = {10.5281/zenodo.24963290},
   license      = {Apache-2.0}
 }
 ```
