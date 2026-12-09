@@ -1,5 +1,7 @@
 # A Local-Analytic Formalization of Helge von Koch's Equivalence in Lean 4
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24963290.svg)](https://doi.org/10.5281/zenodo.24963290)
+
 An **unconditional** machine-checked formalization, **free of custom axioms**, in Lean 4 and Mathlib of **Helge von Koch's Equivalence Theorem** (combining von Koch's 1901 $\mathrm{RH} \implies O(\sqrt{x}\ln x)$ implication with the classical Mellin/Landau converse) together with **100% explicit numerical constants for all real $x \ge 2$**:
 
 $$\mathrm{RH} \iff \exists C > 0,\ \forall x \ge 2,\ |\pi(x) - \operatorname{Li}(x)| \le C \sqrt{x} \ln x,$$
