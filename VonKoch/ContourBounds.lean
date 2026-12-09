@@ -173,7 +173,7 @@ private lemma exists_good_height_pigeonhole {B : ℝ}
         rw [show (-T) - ρ.im = -(T - (-ρ.im)) by ring, abs_neg]
       linarith
 
-/-- Helper for Goal 4: bound `riemannZeta s ≠ 0` and `‖logDeriv riemannZeta s‖ ≤ C₅ * log(k+10)^2`
+/-- Bound `riemannZeta s ≠ 0` and `‖logDeriv riemannZeta s‖ ≤ C₅ * log(k+10)^2`
     along `s = σ + I * t_signed` when `|t_signed| = T ∈ [k, k+1]` and `σ ∈ [-1/4, 2]`. -/
 private lemma good_height_vertical_bound {C₄ B₀ B : ℝ}
     (hC₄_pos : 0 < C₄) (hB₀_pos : 0 < B₀)
@@ -364,7 +364,7 @@ theorem exists_good_height_explicit {k : ℕ} (hk : 2 ≤ k) :
       le_trans hbP.2 (mul_le_mul_of_nonneg_right hcoef hsq_nn),
       le_trans hbM.2 (mul_le_mul_of_nonneg_right hcoef hsq_nn)⟩
 
-/-- **Goal 4**: For every `k ≥ 2`, there is a height `T ∈ [k, k + 1]` staying at distance
+/-- For every `k ≥ 2`, there is a height `T ∈ [k, k + 1]` staying at distance
     `≥ 1 / (2 * (M + 1))` from all nontrivial zero ordinates, yielding a `(log (k + 10))^2`
     bound on `logDeriv ζ(σ ± i T)` uniformly for `σ ∈ [-1/4, 2]`. -/
 theorem exists_good_height :
@@ -461,7 +461,7 @@ theorem logDeriv_zeta_bound_neg_quarter_explicit (t : ℝ) :
   have h1_le_log : ‖(s - 1)⁻¹‖ ≤ Real.log (|t| + 10) := le_trans hinv_le hlog10_ge1
   linarith
 
-/-- **Goal 5 (Unconditional)**: Because every nontrivial zero satisfies `0 < Re(ρ) < 1`,
+/-- Unconditional left vertical line bound: because every nontrivial zero satisfies `0 < Re(ρ) < 1`,
     we have `|s - ρ| ≥ 1/4` unconditionally on `Re(s) = -1/4`, giving
     `‖logDeriv ζ(-1/4 + i t)‖ ≤ C₆ * log(|t| + 10)` without assuming `RiemannHypothesis`. -/
 theorem logDeriv_zeta_bound_neg_quarter :

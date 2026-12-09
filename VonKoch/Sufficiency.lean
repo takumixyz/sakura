@@ -449,7 +449,7 @@ private lemma psiBound_small_x_explicit {x : ℝ} (hx : 2 ≤ x) (hx_lt : x < (2
           pow_le_pow_left₀ (by norm_num) hl1 2
         rw [hsq]; linarith
 
-/-- **Explicit Von Koch Sufficiency for Chebyshev's `ψ` (100% Unconditional)**:
+/-- Explicit von Koch sufficiency for Chebyshev's `ψ` (sorry-free, standard axioms only):
     If the Riemann Hypothesis holds, then `|ψ(x) - x| ≤ 1000 * √x * (log x)^2` for all `x ≥ 2`. -/
 theorem psi_sub_id_le_explicit (hRH : RiemannHypothesis) :
     ∀ x : ℝ, 2 ≤ x → |Chebyshev.psi x - x| ≤ 1000 * Real.sqrt x * (Real.log x) ^ 2 := by
@@ -496,7 +496,7 @@ theorem psi_sub_id_le_explicit (hRH : RiemannHypothesis) :
     exact abs_le.2 ⟨by linarith, by linarith⟩
   · exact psiBound_small_x_explicit hx (not_le.1 hx_big)
 
-/-- **Explicit Von Koch Sufficiency for Chebyshev's `θ` (100% Unconditional)**:
+/-- Explicit von Koch sufficiency for Chebyshev's `θ` (sorry-free, standard axioms only):
     If the Riemann Hypothesis holds, then `|θ(x) - x| ≤ 1003 * √x * (log x)^2` for all `x ≥ 2`. -/
 theorem theta_sub_id_le_explicit (hRH : RiemannHypothesis) :
     ∀ x : ℝ, 2 ≤ x → |Chebyshev.theta x - x| ≤ 1003 * Real.sqrt x * (Real.log x) ^ 2 := by
@@ -514,7 +514,7 @@ theorem theta_sub_id_le_explicit (hRH : RiemannHypothesis) :
     _ ≤ 1003 * (Real.sqrt x * (Real.log x) ^ 2) := mul_le_mul_of_nonneg_right hcoef hfac_nn
     _ = 1003 * Real.sqrt x * (Real.log x) ^ 2 := by ring
 
-/-- **Explicit Von Koch Sufficiency for `π(x) - Li(x)` (100% Unconditional)**:
+/-- Explicit von Koch sufficiency for `π(x) - Li(x)` (sorry-free, standard axioms only):
     If the Riemann Hypothesis holds, then `|π(x) - Li(x)| ≤ 4000 * √x * log x` for all `x ≥ 2`. -/
 theorem piReal_sub_Li_le_explicit (hRH : RiemannHypothesis) :
     ∀ x : ℝ, 2 ≤ x → |piReal x - Li x| ≤ 4000 * Real.sqrt x * Real.log x := by
@@ -537,12 +537,12 @@ theorem piReal_sub_Li_le_explicit (hRH : RiemannHypothesis) :
     _ ≤ 4000 * (Real.sqrt x * Real.log x) := mul_le_mul_of_nonneg_right hcoef hfac_nn
     _ = 4000 * Real.sqrt x * Real.log x := by ring
 
-/-- **Von Koch's Sufficiency Theorem (100% Unconditional)**:
+/-- Von Koch's sufficiency theorem for Chebyshev's `ψ` (sorry-free, standard axioms only):
     If the Riemann Hypothesis holds, then `|ψ(x) - x| ≤ M * √x * (log x)^2` for all `x ≥ 2`. -/
 theorem psiBound_of_riemannHypothesis (hRH : RiemannHypothesis) : PsiBound :=
   ⟨1000, by norm_num, psi_sub_id_le_explicit hRH⟩
 
-/-- **Von Koch's Sufficiency Theorem (100% Unconditional)**:
+/-- Von Koch's sufficiency theorem for `π(x) - Li(x)` (sorry-free, standard axioms only):
     If the Riemann Hypothesis holds, then `|π(x) - Li(x)| ≤ C * √x * log x` for all `x ≥ 2`. -/
 theorem kochBound_of_riemannHypothesis (hRH : RiemannHypothesis) : KochBound :=
   ⟨4000, by norm_num, piReal_sub_Li_le_explicit hRH⟩

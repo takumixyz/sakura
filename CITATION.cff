@@ -9,7 +9,7 @@ authors:
     orcid: "https://orcid.org/0009-0003-5305-8353"
 repository-code: "https://github.com/takumixyz/sakura"
 doi: "10.5281/zenodo.24963290"
-version: 1.1.0
+version: 1.1.1
 license: Apache-2.0
 date-released: "2026-12-09"
 keywords:
@@ -21,7 +21,7 @@ keywords:
   - von Koch theorem
   - prime counting function
 abstract: >-
-  An unconditional Lean 4 and Mathlib formalization, free of custom axioms (14 modules,
+  A sorry-free, pure-Mathlib Lean 4 formalization, using only standard Lean axioms (14 modules,
   8,269 lines, 166 public declarations, verified under leanprover/lean4:v4.37.0-rc2 and
   Mathlib commit 0c9743b742bce5484695aad72d336732b36bdd54 with
   -DwarningAsError=true and standard Lean axioms only) of Helge von Koch's equivalence

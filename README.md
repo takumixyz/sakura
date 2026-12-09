@@ -35,7 +35,7 @@ Definitions live in `VonKoch/Defs.lean` (`piReal`, `Li`, `KochBound`, `ThetaBoun
 lake exe cache get && lake build VonKoch && bash scripts/verify.sh --skip-build
 ```
 
-CI runs `lake build VonKoch` (`-DwarningAsError=true`), `leanchecker VonKoch`, `axiom-audit` (only `[propext, Classical.choice, Quot.sound]`), and `scripts/verify.sh`.
+CI runs `lake build VonKoch`, `leanchecker VonKoch`, `axiom-audit` (only `[propext, Classical.choice, Quot.sound]`), and `scripts/verify.sh` (checking all 14 files with `-DwarningAsError=true`).
 
 ## Citation & License
 

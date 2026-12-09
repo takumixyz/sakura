@@ -1131,7 +1131,7 @@ theorem logDeriv_riemannZeta_local_approx_explicit (t : ℝ)
   have hlog10_nn : 0 ≤ Real.log (|t| + 10) := Real.log_nonneg (by linarith [abs_nonneg t])
   exact le_trans hstep (mul_le_mul_of_nonneg_right hC₄_le hlog10_nn)
 
-/-- **Goal 3**: Local Blaschke / canonical decomposition representation for `logDeriv riemannZeta`
+/-- Local Blaschke / canonical decomposition representation for `logDeriv riemannZeta`
     on `closedBall (2 + I * t) (9 / 4)`. -/
 theorem logDeriv_riemannZeta_local_approx :
     ∃ C₄ > 0, ∀ t : ℝ, ∀ s ∈ Metric.closedBall (2 + Complex.I * t) (9 / 4 : ℝ),

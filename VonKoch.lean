@@ -23,36 +23,36 @@ theorem von_koch_elementary_equiv :
     (KochBound ↔ ThetaBound) ∧ (ThetaBound ↔ PsiBound) :=
   ⟨thetaBound_iff_kochBound.symm, psiBound_iff_thetaBound.symm⟩
 
-/-- **Necessity (100% unconditional, without custom axioms)**:
+/-- Necessity (sorry-free, standard axioms only):
     Helge von Koch's inequality implies the Riemann Hypothesis. -/
 theorem von_koch_necessity : KochBound → RiemannHypothesis :=
   riemannHypothesis_of_kochBound
 
-/-- **Sufficiency (100% unconditional, without custom axioms)**:
+/-- Sufficiency (sorry-free, standard axioms only):
     The Riemann Hypothesis implies Helge von Koch's inequality. -/
 theorem von_koch_sufficiency : RiemannHypothesis → KochBound :=
   kochBound_of_riemannHypothesis
 
-/-- **Helge von Koch's Equivalence Theorem (von Koch 1901 + Mellin/Landau converse, 100% unconditional)**:
+/-- Helge von Koch's equivalence theorem (von Koch 1901 + Mellin/Landau converse):
     The Riemann Hypothesis holds if and only if `|π(x) - Li(x)| ≤ C * √x * log x` for some `C > 0`. -/
 theorem von_koch_equivalence : RiemannHypothesis ↔ KochBound :=
   ⟨von_koch_sufficiency, von_koch_necessity⟩
 
-/-- **Explicit Von Koch bound for Chebyshev's `ψ` (100% unconditional)**:
+/-- Explicit von Koch bound for Chebyshev's `ψ` under `RiemannHypothesis`:
     Under `RiemannHypothesis`, `|ψ(x) - x| ≤ 1000 * √x * (log x)^2` for all real `x ≥ 2`. -/
 theorem von_koch_explicit_psi :
     RiemannHypothesis → ∀ x : ℝ, 2 ≤ x →
       |Chebyshev.psi x - x| ≤ 1000 * Real.sqrt x * (Real.log x) ^ 2 :=
   psi_sub_id_le_explicit
 
-/-- **Explicit Von Koch bound for Chebyshev's `θ` (100% unconditional)**:
+/-- Explicit von Koch bound for Chebyshev's `θ` under `RiemannHypothesis`:
     Under `RiemannHypothesis`, `|θ(x) - x| ≤ 1003 * √x * (log x)^2` for all real `x ≥ 2`. -/
 theorem von_koch_explicit_theta :
     RiemannHypothesis → ∀ x : ℝ, 2 ≤ x →
       |Chebyshev.theta x - x| ≤ 1003 * Real.sqrt x * (Real.log x) ^ 2 :=
   theta_sub_id_le_explicit
 
-/-- **Explicit Helge von Koch Theorem (100% unconditional)**:
+/-- Explicit Helge von Koch theorem for `π(x) - Li(x)` under `RiemannHypothesis`:
     Under `RiemannHypothesis`, `|π(x) - Li(x)| ≤ 4000 * √x * log x` for all real `x ≥ 2`. -/
 theorem von_koch_explicit :
     RiemannHypothesis → ∀ x : ℝ, 2 ≤ x →

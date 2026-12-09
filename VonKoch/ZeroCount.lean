@@ -548,7 +548,7 @@ theorem local_zero_count_bound_explicit (t : ℝ) :
   have hlog10_nn : 0 ≤ Real.log (|t| + 10) := Real.log_nonneg (by linarith [abs_nonneg t])
   exact le_trans (le_trans h1 h2) (mul_le_mul_of_nonneg_right hcoef hlog10_nn)
 
-/-- **Goal 1**: Unconditional local zero count in unit imaginary-part strips `[t - 1, t + 1]`. -/
+/-- Unconditional local zero count in unit imaginary-part strips `[t - 1, t + 1]`. -/
 theorem local_zero_count_bound :
     ∃ B > 0, ∀ t : ℝ,
       (∑ ρ ∈ (zetaNontrivialZerosUpTo (|t| + 1)).filter (fun ρ => t - 1 ≤ ρ.im ∧ ρ.im ≤ t + 1),
@@ -688,7 +688,7 @@ theorem zero_count_bound_explicit {T : ℝ} (hT : 2 ≤ T) :
           (mul_nonneg (by norm_num) hlogN_nn) (by positivity)
     _ = 176 * T * Real.log T := by ring
 
-/-- **Goal 2**: Unconditional global Riemann–von Mangoldt upper bound `N(T) ≤ A * T * log T`. -/
+/-- Unconditional global Riemann–von Mangoldt upper bound `N(T) ≤ A * T * log T`. -/
 theorem zero_count_bound_unconditional :
     ∃ A > 0, ∀ T : ℝ, 2 ≤ T →
       (∑ ρ ∈ (zetaNontrivialZerosUpTo T).filter (fun ρ => 0 < ρ.im),
