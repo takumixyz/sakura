@@ -1,5 +1,5 @@
 {
-  "title": "von-koch-lean4: Unconditional Lean 4 Formalization of Helge von Koch's Equivalence Theorem",
+  "title": "von-koch-lean4: A Local-Analytic Formalization of Helge von Koch's Equivalence in Lean 4",
   "upload_type": "software",
   "creators": [
     {
@@ -11,7 +11,7 @@
   "license": "Apache-2.0",
   "keywords": [
     "Lean 4",
-    "Mathlib4",
+    "Mathlib",
     "formal verification",
     "analytic number theory",
     "Riemann Hypothesis",
@@ -20,5 +20,5 @@
     "Euler-Maclaurin continuation",
     "smoothed Perron formula"
   ],
-  "description": "Unconditional Lean 4 and Mathlib4 formalization, free of custom axioms (10 modules, 7,756 lines, 146 public declarations with 100% docstrings) of Helge von Koch's equivalence theorem (combining von Koch's 1901 implication with the Mellin/Landau converse): the Riemann Hypothesis holds if and only if |pi(x) - Li(x)| <= C * sqrt(x) * log x for some C > 0 and all x >= 2. Verified under leanprover/lean4:v4.37.0-rc2 (Mathlib commit 0c9743b742bce5484695aad72d336732b36bdd54) with zero warnings (-DwarningAsError=true) and only the three standard Lean axioms [propext, Classical.choice, Quot.sound]."
+  "description": "Unconditional Lean 4 and Mathlib formalization, free of custom axioms (10 modules, 7,756 lines, 146 public declarations with 100% docstrings) of Helge von Koch's equivalence theorem (combining von Koch's 1901 implication with the Mellin/Landau converse): the Riemann Hypothesis holds if and only if |pi(x) - Li(x)| <= C * sqrt(x) * log x for some C > 0 and all x >= 2. Verified under leanprover/lean4:v4.37.0-rc2 (Mathlib commit 0c9743b742bce5484695aad72d336732b36bdd54) with zero warnings (-DwarningAsError=true) and only the three standard Lean axioms [propext, Classical.choice, Quot.sound]."
 }

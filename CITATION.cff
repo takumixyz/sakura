@@ -1,6 +1,6 @@
 cff-version: 1.2.0
 message: "If you use this Lean 4 formalization of von Koch's equivalence theorem, please cite it using the metadata below."
-title: "von-koch-lean4: Unconditional Lean 4 Formalization of Helge von Koch's Equivalence Theorem"
+title: "von-koch-lean4: A Local-Analytic Formalization of Helge von Koch's Equivalence in Lean 4"
 type: software
 authors:
   - family-names: "Chan"
@@ -14,14 +14,14 @@ license: Apache-2.0
 date-released: "2026-12-08"
 keywords:
   - Lean 4
-  - Mathlib4
+  - Mathlib
   - formal verification
   - analytic number theory
   - Riemann Hypothesis
   - von Koch theorem
   - prime counting function
 abstract: >-
-  An unconditional Lean 4 and Mathlib4 formalization, free of custom axioms (10 modules,
+  An unconditional Lean 4 and Mathlib formalization, free of custom axioms (10 modules,
   7,756 lines, 146 public declarations, verified under leanprover/lean4:v4.37.0-rc2 and
   Mathlib commit 0c9743b742bce5484695aad72d336732b36bdd54 with
   -DwarningAsError=true and standard Lean axioms only) of Helge von Koch's equivalence
